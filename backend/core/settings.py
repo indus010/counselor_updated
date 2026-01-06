@@ -102,7 +102,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': os.environ.get('POSTGRES_DB', 'ucad'),
         'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', '9396'),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', '2828'),
         'HOST': os.environ.get(
             'POSTGRES_HOST',
             'postgres' if is_docker() else 'localhost'
@@ -117,7 +117,7 @@ DATABASES = {
 #     }
 # }
 
-# print(f"[DATABASE] Using PostgreSQL: {DATABASES['default']['HOST']}:{DATABASES['default']['PORT']}/{DATABASES['default']['NAME']}")
+
 AUTH_PASSWORD_VALIDATORS: list[dict[str, str]] = []
 
 LANGUAGE_CODE = "en-us"

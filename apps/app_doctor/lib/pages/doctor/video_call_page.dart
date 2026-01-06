@@ -1,9 +1,21 @@
 import 'dart:async';
+<<<<<<< HEAD
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:http/http.dart' as http;
+import 'package:common/api/api_client.dart';
+import 'package:common/webrtc/webrtc_manager.dart';
+import '../../services/doctor_api_service.dart';
+import 'create_prescription_page.dart';
+import 'clinical_notes_page.dart';
+=======
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:common/api/api_client.dart';
 import 'package:common/webrtc/webrtc_manager.dart';
 import '../../services/doctor_api_service.dart';
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 
 class VideoCallPage extends StatefulWidget {
   final int callId;
@@ -37,6 +49,11 @@ class _VideoCallPageState extends State<VideoCallPage> {
   bool _isVideoEnabled = true;
   bool _isSpeakerEnabled = false;
   
+<<<<<<< HEAD
+  int? _patientId; // Store patient ID from call data
+  
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   String? _error;
   Timer? _callTimer;
   int _callDuration = 0;
@@ -51,9 +68,53 @@ class _VideoCallPageState extends State<VideoCallPage> {
     if (widget.accessToken != null) {
       _api.setManualAccessToken(widget.accessToken);
     }
+<<<<<<< HEAD
+    _fetchPatientId(); // Fetch patient ID from call
     _initializeWebRTC();
   }
 
+  Future<void> _fetchPatientId() async {
+    try {
+      // Get the base URL from DoctorApiService
+      final baseUrl = DoctorApiService.baseUrl;
+      final url = '$baseUrl/calls/${widget.callId}/';
+      
+      // Make direct HTTP request with authentication
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+      };
+      
+      if (widget.accessToken != null) {
+        headers['Authorization'] = 'Bearer ${widget.accessToken}';
+      }
+      
+      final response = await http.get(
+        Uri.parse(url),
+        headers: headers,
+      ).timeout(const Duration(seconds: 10));
+      
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        if (data['user'] != null) {
+          setState(() {
+            _patientId = data['user'] as int?;
+          });
+          print('[VideoCall] Patient ID fetched: $_patientId');
+        }
+      } else {
+        print('[VideoCall] Failed to fetch call details: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('[VideoCall] Error fetching patient ID: $e');
+      // Don't show error to user, just log it
+    }
+  }
+
+=======
+    _initializeWebRTC();
+  }
+
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   Future<void> _initializeWebRTC() async {
     setState(() {
       _isConnecting = true;
@@ -180,6 +241,118 @@ class _VideoCallPageState extends State<VideoCallPage> {
     }
   }
 
+<<<<<<< HEAD
+  Future<void> _openPrescriptionPage() async {
+    try {
+      final result = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => CreatePrescriptionPage(
+            patientName: widget.patientName,
+            consultId: widget.callId.toString(),
+            patientId: _patientId, // Use fetched patient ID
+          ),
+        ),
+      );
+
+      if (result != null && mounted) {
+        // Handle prescription creation result
+        final medications = result['medications'] as List<Map<String, String>>;
+        final patientId = result['patient_id'] as int?;
+        
+        if (patientId == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unable to create prescription: Patient ID not found'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
+
+        // Create prescriptions via DoctorApiService
+        final doctorApi = DoctorApiService();
+        await doctorApi.initialize();
+        
+        // Set the access token if available
+        if (widget.accessToken != null) {
+          await doctorApi.setAccessToken(widget.accessToken);
+        }
+
+        bool allSuccess = true;
+        for (final med in medications) {
+          try {
+            await doctorApi.createPrescription(
+              patientId: patientId,
+              medication: med['medication'] ?? '',
+              strength: med['strength'],
+              frequency: med['frequency'],
+              duration: med['duration'],
+              instructions: med['instructions'],
+            );
+          } catch (e) {
+            allSuccess = false;
+            print('Error creating prescription: $e');
+          }
+        }
+
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              allSuccess
+                  ? 'Prescription(s) created successfully'
+                  : 'Some prescriptions failed to create',
+            ),
+            backgroundColor: allSuccess ? Colors.green : Colors.orange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error opening prescription page: $e')),
+      );
+    }
+  }
+
+  Future<void> _openClinicalNotesPage() async {
+    try {
+      // Initialize DoctorApiService
+      final doctorApi = DoctorApiService();
+      await doctorApi.initialize();
+      
+      // Set the access token if available
+      if (widget.accessToken != null) {
+        await doctorApi.setAccessToken(widget.accessToken);
+      }
+
+      // Navigate to clinical notes page
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ClinicalNotesPage(
+            patientName: widget.patientName,
+            patientId: _patientId, // Use fetched patient ID
+            consultId: widget.callId,
+            apiService: doctorApi,
+          ),
+        ),
+      );
+
+      // No need to handle return value - clinical notes are saved directly
+      if (!mounted) return;
+      
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error opening clinical notes page: $e')),
+      );
+    }
+  }
+
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   @override
   void dispose() {
     _callTimer?.cancel();
@@ -348,6 +521,25 @@ class _VideoCallPageState extends State<VideoCallPage> {
                   backgroundColor: _isSpeakerEnabled ? Colors.blue : Colors.white24,
                 ),
 
+<<<<<<< HEAD
+                // Prescription button
+                _buildControlButton(
+                  icon: Icons.medical_services,
+                  label: 'Prescription',
+                  onPressed: _openPrescriptionPage,
+                  backgroundColor: Colors.green.shade700,
+                ),
+
+                // Clinical Notes button
+                _buildControlButton(
+                  icon: Icons.note_add,
+                  label: 'Notes',
+                  onPressed: _openClinicalNotesPage,
+                  backgroundColor: Colors.blue.shade700,
+                ),
+
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
                 // End call button
                 _buildControlButton(
                   icon: Icons.call_end,

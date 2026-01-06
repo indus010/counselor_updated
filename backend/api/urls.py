@@ -43,7 +43,10 @@ from .views import (
     PrescriptionDetailView,
     PrescriptionHistoryView,
     UserPrescriptionListView,
+<<<<<<< HEAD
+=======
     UserFollowUpListView,
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
     FollowUpListCreateView,
     FollowUpDetailView,
     DoctorTimeSlotListView,
@@ -284,7 +287,10 @@ urlpatterns = [
     # User-facing endpoints (patients can view their own data)
     path("user/prescriptions/", UserPrescriptionListView.as_view()),
     path("user/clinical-notes/", UserClinicalNoteListView.as_view()),
+<<<<<<< HEAD
+=======
     path("user/follow-ups/", UserFollowUpListView.as_view()),
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
     # Follow-ups
     path("doctor/follow-ups/", FollowUpListCreateView.as_view()),
     path("doctor/follow-ups/<int:id>/", FollowUpDetailView.as_view()),

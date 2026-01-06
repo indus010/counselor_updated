@@ -1100,6 +1100,8 @@ class SessionRatingCreateView(APIView):
         
         # Verify counsellor exists
         if not counsellor:
+<<<<<<< HEAD
+=======
             # If no counsellor assigned, check if this was a doctor session/call and create a DoctorRating instead
             from api.models import DoctorRating
             from api.serializers import DoctorRatingSerializer
@@ -1157,6 +1159,7 @@ class SessionRatingCreateView(APIView):
                 return Response(DoctorRatingSerializer(rating).data, status=status.HTTP_201_CREATED)
 
             # No counsellor or doctor found — return the original error
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
             return Response(
                 {"error": "Session has no counsellor assigned"},
                 status=status.HTTP_400_BAD_REQUEST

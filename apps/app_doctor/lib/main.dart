@@ -1103,6 +1103,11 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                   const SizedBox(height: 16),
                   _buildQuickActionsRow(colorScheme),
                   const SizedBox(height: 20),
+<<<<<<< HEAD
+                  _buildStatsRow(colorScheme),
+                  const SizedBox(height: 20),
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
                   _buildConsultQueueCard(colorScheme),
                   const SizedBox(height: 20),
                   _buildFollowUpsCard(colorScheme),
@@ -1579,7 +1584,92 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     }
   }
 
+<<<<<<< HEAD
+  /// =============== SMALL STATS ===============
+
+  Widget _buildStatsRow(ColorScheme colorScheme) {
+    return Row(
+      children: [
+        Expanded(
+          child: _miniStatCard(
+            label: "Today's consults",
+            value: '8',
+            icon: Icons.event_available,
+            color: colorScheme.primary,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _miniStatCard(
+            label: 'Urgent',
+            value: urgentConsults.length.toString(),
+            icon: Icons.warning_amber_rounded,
+            color: Colors.redAccent,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _miniStatCard(
+            label: 'Pending Rx',
+            value: '0', // No pending prescriptions - all go directly to history
+            icon: Icons.description_outlined,
+            color: Colors.teal,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _miniStatCard({
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(8),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withAlpha(31),
+            ),
+            child: Icon(icon, size: 20, color: color),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(label, style: const TextStyle(fontSize: 11)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+=======
   // Small stats removed — now shown in Reports & Metrics page to avoid duplication.
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 
   /// =============== CONSULT QUEUE ===============
 
