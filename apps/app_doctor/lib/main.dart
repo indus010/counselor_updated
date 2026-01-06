@@ -1085,8 +1085,11 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                   const SizedBox(height: 16),
                   _buildQuickActionsRow(colorScheme),
                   const SizedBox(height: 20),
+<<<<<<< HEAD
                   _buildStatsRow(colorScheme),
                   const SizedBox(height: 20),
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
                   _buildConsultQueueCard(colorScheme),
                   const SizedBox(height: 20),
                   _buildAvailabilityCard(colorScheme),
@@ -1544,6 +1547,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     }
   }
 
+<<<<<<< HEAD
   /// =============== SMALL STATS ===============
 
   Widget _buildStatsRow(ColorScheme colorScheme) {
@@ -1626,6 +1630,9 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
       ),
     );
   }
+=======
+  // Small stats removed — now shown in Reports & Metrics page to avoid duplication.
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 
   /// =============== CONSULT QUEUE ===============
 

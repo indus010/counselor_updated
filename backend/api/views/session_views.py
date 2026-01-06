@@ -1100,6 +1100,66 @@ class SessionRatingCreateView(APIView):
         
         # Verify counsellor exists
         if not counsellor:
+<<<<<<< HEAD
+=======
+            # If no counsellor assigned, check if this was a doctor session/call and create a DoctorRating instead
+            from api.models import DoctorRating
+            from api.serializers import DoctorRatingSerializer
+
+            doctor = None
+            # Prefer session.doctor, then call.doctor
+            if session and getattr(session, 'doctor', None):
+                doctor = session.doctor
+            elif call and getattr(call, 'doctor', None):
+                doctor = call.doctor
+
+            # Also support explicit doctor_id in payload
+            if not doctor:
+                try:
+                    doctor_id = int(request.data.get('doctor_id')) if request.data.get('doctor_id') else None
+                    if doctor_id:
+                        from django.contrib.auth.models import User
+                        doctor = User.objects.get(id=doctor_id)
+                except Exception:
+                    doctor = None
+
+            if doctor:
+                # Validate ownership and completion similar to DoctorRatingCreateView
+                if session:
+                    if session.user != request.user:
+                        return Response({"error": "You can only rate your own sessions"}, status=status.HTTP_403_FORBIDDEN)
+                    if session.session_status != 'completed':
+                        return Response({"error": "You can only rate completed sessions"}, status=status.HTTP_400_BAD_REQUEST)
+                if call:
+                    if call.user != request.user:
+                        return Response({"error": "You can only rate your own calls"}, status=status.HTTP_403_FORBIDDEN)
+                    if call.status not in ['completed', 'ended']:
+                        return Response({"error": "You can only rate completed calls"}, status=status.HTTP_400_BAD_REQUEST)
+
+                # Prevent duplicate doctor ratings
+                from django.utils import timezone
+                existing = DoctorRating.objects.filter(user=request.user, doctor=doctor)
+                if session:
+                    existing = existing.filter(session=session)
+                else:
+                    existing = existing.filter(created_at__gte=timezone.now() - timedelta(minutes=10))
+
+                if existing.exists():
+                    return Response({"error": "You have already rated this session/doctor"}, status=status.HTTP_400_BAD_REQUEST)
+
+                rating = DoctorRating.objects.create(
+                    session=session,
+                    user=request.user,
+                    doctor=doctor,
+                    rating=rating_value,
+                    feedback=feedback,
+                )
+
+                logger.info("Doctor %s rated %d stars by user %s (fallthrough from SessionRatingCreate)", doctor.username, rating_value, request.user.username)
+                return Response(DoctorRatingSerializer(rating).data, status=status.HTTP_201_CREATED)
+
+            # No counsellor or doctor found — return the original error
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
             return Response(
                 {"error": "Session has no counsellor assigned"},
                 status=status.HTTP_400_BAD_REQUEST

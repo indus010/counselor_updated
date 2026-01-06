@@ -34,7 +34,10 @@ class _AudioCallScreenState extends State<AudioCallScreen> with LocalizedWidgetM
   final ApiClient _api = ApiClient();
 
   bool _muted = false;
+<<<<<<< HEAD
   bool _isSpeakerEnabled = false;
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   bool _isInitialized = false;
   bool _isConnecting = false;
   bool _isConnected = false;
@@ -181,6 +184,7 @@ class _AudioCallScreenState extends State<AudioCallScreen> with LocalizedWidgetM
     });
   }
 
+<<<<<<< HEAD
   Future<void> _toggleSpeaker() async {
     if (_webrtcManager == null) return;
 
@@ -190,6 +194,8 @@ class _AudioCallScreenState extends State<AudioCallScreen> with LocalizedWidgetM
     });
   }
 
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   Future<void> _endCall() async {
     try {
       await _webrtcManager?.endCall();
@@ -320,6 +326,7 @@ class _AudioCallScreenState extends State<AudioCallScreen> with LocalizedWidgetM
 
             const Spacer(),
 
+<<<<<<< HEAD
             // Call controls - horizontal row layout matching doctor app
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -348,6 +355,61 @@ class _AudioCallScreenState extends State<AudioCallScreen> with LocalizedWidgetM
                     label: 'End Call',
                     onPressed: _endCall,
                     backgroundColor: Colors.red,
+=======
+            // Call controls
+            Container(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  // Mute button
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _muted ? Colors.red : Colors.white24,
+                    ),
+                    child: IconButton(
+                      icon: Icon(
+                        _muted ? Icons.mic_off : Icons.mic,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                      onPressed: _isInitialized ? _toggleMute : null,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+                  Text(
+                    _muted ? 'Unmute' : 'Mute',
+                    style: const TextStyle(color: Colors.white70, fontSize: 14),
+                  ),
+
+                  const SizedBox(height: 40),
+
+                  // End call button
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.red,
+                    ),
+                    child: IconButton(
+                      icon: const Icon(
+                        Icons.call_end,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                      onPressed: _endCall,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+                  const Text(
+                    'End Call',
+                    style: TextStyle(color: Colors.white70, fontSize: 14),
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
                   ),
                 ],
               ),
@@ -359,6 +421,7 @@ class _AudioCallScreenState extends State<AudioCallScreen> with LocalizedWidgetM
       ),
     );
   }
+<<<<<<< HEAD
 
   Widget _buildControlButton({
     required IconData icon,
@@ -389,4 +452,6 @@ class _AudioCallScreenState extends State<AudioCallScreen> with LocalizedWidgetM
       ],
     );
   }
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 }

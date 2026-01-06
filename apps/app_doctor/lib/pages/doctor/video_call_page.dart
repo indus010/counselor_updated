@@ -1,4 +1,5 @@
 import 'dart:async';
+<<<<<<< HEAD
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -8,6 +9,13 @@ import 'package:common/webrtc/webrtc_manager.dart';
 import '../../services/doctor_api_service.dart';
 import 'create_prescription_page.dart';
 import 'clinical_notes_page.dart';
+=======
+import 'package:flutter/material.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:common/api/api_client.dart';
+import 'package:common/webrtc/webrtc_manager.dart';
+import '../../services/doctor_api_service.dart';
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 
 class VideoCallPage extends StatefulWidget {
   final int callId;
@@ -41,8 +49,11 @@ class _VideoCallPageState extends State<VideoCallPage> {
   bool _isVideoEnabled = true;
   bool _isSpeakerEnabled = false;
   
+<<<<<<< HEAD
   int? _patientId; // Store patient ID from call data
   
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   String? _error;
   Timer? _callTimer;
   int _callDuration = 0;
@@ -57,6 +68,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
     if (widget.accessToken != null) {
       _api.setManualAccessToken(widget.accessToken);
     }
+<<<<<<< HEAD
     _fetchPatientId(); // Fetch patient ID from call
     _initializeWebRTC();
   }
@@ -98,6 +110,11 @@ class _VideoCallPageState extends State<VideoCallPage> {
     }
   }
 
+=======
+    _initializeWebRTC();
+  }
+
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   Future<void> _initializeWebRTC() async {
     setState(() {
       _isConnecting = true;
@@ -224,6 +241,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
     }
   }
 
+<<<<<<< HEAD
   Future<void> _openPrescriptionPage() async {
     try {
       final result = await Navigator.push(
@@ -333,6 +351,8 @@ class _VideoCallPageState extends State<VideoCallPage> {
     }
   }
 
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   @override
   void dispose() {
     _callTimer?.cancel();
@@ -501,6 +521,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
                   backgroundColor: _isSpeakerEnabled ? Colors.blue : Colors.white24,
                 ),
 
+<<<<<<< HEAD
                 // Prescription button
                 _buildControlButton(
                   icon: Icons.medical_services,
@@ -517,6 +538,8 @@ class _VideoCallPageState extends State<VideoCallPage> {
                   backgroundColor: Colors.blue.shade700,
                 ),
 
+=======
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
                 // End call button
                 _buildControlButton(
                   icon: Icons.call_end,

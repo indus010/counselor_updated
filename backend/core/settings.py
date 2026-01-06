@@ -97,6 +97,7 @@ def get_env(key, default=None):
 # All database settings can be configured via environment variables or .env file
 # Default values are provided for local development
 import os
+<<<<<<< HEAD
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -116,6 +117,27 @@ DATABASES = {
 #         'NAME': BASE_DIR / 'db.sqlite3',
 #     }
 # }
+=======
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': os.environ.get('POSTGRES_DB', 'ucad'),
+#         'USER': os.environ.get('POSTGRES_USER', 'postgres'),
+#         'PASSWORD': os.environ.get('POSTGRES_PASSWORD', '2828'),
+#         'HOST': os.environ.get(
+#             'POSTGRES_HOST',
+#             'postgres' if is_docker() else 'localhost'
+#         ),
+#         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+#     }
+# }
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
+    }
+}
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 
 # print(f"[DATABASE] Using PostgreSQL: {DATABASES['default']['HOST']}:{DATABASES['default']['PORT']}/{DATABASES['default']['NAME']}")
 AUTH_PASSWORD_VALIDATORS: list[dict[str, str]] = []

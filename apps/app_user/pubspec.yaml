@@ -26,12 +26,27 @@ dependencies:
   # firebase_messaging and flutter_local_notifications excluded for web builds
   # The notification_service stub handles this gracefully
   url_launcher: ^6.1.7
+<<<<<<< HEAD
 
+=======
+  permission_handler: ^11.3.1
+
+  web_socket_channel: any
+  uuid: any
+  flutter_webrtc: any
+  firebase_messaging: any
+  flutter_local_notifications: any
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
 
+<<<<<<< HEAD
+=======
+  firebase_messaging: any
+  flutter_local_notifications: any
+>>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 flutter:
   uses-material-design: true
   assets:
