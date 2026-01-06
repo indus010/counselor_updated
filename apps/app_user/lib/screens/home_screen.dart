@@ -2,13 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb, mapEquals, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, mapEquals, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 // Removed flutter_native_timezone plugin - using built-in Dart timezone support instead
 
 import 'package:common/api/api_client.dart';
+import 'package:common/utils/time_utils.dart';
 import 'package:common/widgets/widgets.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:uuid/uuid.dart';
@@ -129,7 +131,8 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin {
+class _DashboardPageState extends State<DashboardPage>
+    with LocalizedWidgetMixin {
   final ApiClient _api = ApiClient();
   static const _maxMoodUpdatesPerDay = 3;
 
@@ -146,7 +149,9 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
   late Map<String, dynamic> profile;
 
   String _formatNameForDisplay(String name) {
-    if (name.trim().isEmpty) return AppLocalizations.of(context)?.soulSupportUser ?? 'Soul Support User';
+    if (name.trim().isEmpty)
+      return AppLocalizations.of(context)?.soulSupportUser ??
+          'Soul Support User';
     return name
         .split(RegExp(r'\s+'))
         .map((part) => part.isEmpty
@@ -310,7 +315,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
       });
 
       if (feedbackEmoji != null) {
-        showSuccessSnackBar(context, '${AppLocalizations.of(context)?.moodUpdated ?? 'Mood updated'}: $feedbackEmoji');
+        showSuccessSnackBar(context,
+            '${AppLocalizations.of(context)?.moodUpdated ?? 'Mood updated'}: $feedbackEmoji');
       }
     } on ApiClientException catch (error) {
       if (!mounted) return;
@@ -320,7 +326,9 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
       if (!mounted) return;
       setState(() => _currentMoodValue = _lastCommittedMood);
       showErrorSnackBar(
-          context, AppLocalizations.of(context)?.unableToUpdateMood ?? 'Unable to update mood. Please try again later.');
+          context,
+          AppLocalizations.of(context)?.unableToUpdateMood ??
+              'Unable to update mood. Please try again later.');
       appLogger.error('Mood update failed', error);
     } finally {
       if (mounted) {
@@ -333,9 +341,11 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context)?.dailyLimitReached ?? 'Daily limit reached'),
+        title: Text(AppLocalizations.of(context)?.dailyLimitReached ??
+            'Daily limit reached'),
         content: Text(
-          AppLocalizations.of(context)?.moodUpdateLimit ?? 'You can update your mood only 3 times per day. Your limit is complete for today. Please try again after 12:00 AM.',
+          AppLocalizations.of(context)?.moodUpdateLimit ??
+              'You can update your mood only 3 times per day. Your limit is complete for today. Please try again after 12:00 AM.',
         ),
         actions: [
           TextButton(
@@ -396,7 +406,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
         'profile_photo': updated['profile_photo'],
       });
       if (mounted) {
-        showSuccessSnackBar(context, AppLocalizations.of(context)?.profileUpdated ?? 'Profile updated');
+        showSuccessSnackBar(context,
+            AppLocalizations.of(context)?.profileUpdated ?? 'Profile updated');
       }
     } else {
       setState(() {}); // trigger UI refresh to reflect any controller edits
@@ -669,7 +680,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: theme.cardColor,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(12)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -820,12 +832,17 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
           IconButton(
             icon: CircleAvatar(
               backgroundColor: colorScheme.secondary,
-              backgroundImage: profile['profile_photo'] != null && profile['profile_photo'].toString().isNotEmpty
-                  ? NetworkImage(profile['profile_photo'] as String) as ImageProvider?
+              backgroundImage: profile['profile_photo'] != null &&
+                      profile['profile_photo'].toString().isNotEmpty
+                  ? NetworkImage(profile['profile_photo'] as String)
+                      as ImageProvider?
                   : null,
-              child: profile['profile_photo'] == null || profile['profile_photo'].toString().isEmpty
+              child: profile['profile_photo'] == null ||
+                      profile['profile_photo'].toString().isEmpty
                   ? Text(
-                      _displayName.isNotEmpty ? _displayName[0].toUpperCase() : 'U',
+                      _displayName.isNotEmpty
+                          ? _displayName[0].toUpperCase()
+                          : 'U',
                       style: TextStyle(color: colorScheme.onSecondary),
                     )
                   : null,
@@ -860,7 +877,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
                           final theme = Theme.of(context);
                           final colorScheme = theme.colorScheme;
                           return Text(
-                            AppLocalizations.of(context)?.quickAccess ?? 'QUICK ACCESS',
+                            AppLocalizations.of(context)?.quickAccess ??
+                                'QUICK ACCESS',
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
@@ -874,7 +892,9 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
                           final theme = Theme.of(context);
                           final colorScheme = theme.colorScheme;
                           return Text(
-                            AppLocalizations.of(context)?.essentialWellnessServices ?? 'Essential Wellness Services',
+                            AppLocalizations.of(context)
+                                    ?.essentialWellnessServices ??
+                                'Essential Wellness Services',
                             style: TextStyle(
                               fontSize: 16,
                               color: colorScheme.onSurface.withOpacity(0.7),
@@ -945,7 +965,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
           ),
           const SizedBox(height: 4),
           Text(
-            l10n?.wellnessMomentum ?? 'Let\'s keep your wellness momentum strong today.',
+            l10n?.wellnessMomentum ??
+                'Let\'s keep your wellness momentum strong today.',
             style: TextStyle(color: colorScheme.onPrimary.withOpacity(0.9)),
           ),
           const SizedBox(height: 16),
@@ -973,7 +994,7 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
 
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    
+
     return Card(
       color: theme.cardColor,
       elevation: 3,
@@ -984,7 +1005,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              AppLocalizations.of(context)?.dailyMoodCheckin ?? 'Daily Mood Check-in',
+              AppLocalizations.of(context)?.dailyMoodCheckin ??
+                  'Daily Mood Check-in',
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 18,
@@ -993,7 +1015,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
             ),
             const SizedBox(height: 6),
             Text(
-              AppLocalizations.of(context)?.tapHowYouFeel ?? 'Tap how you feel today and slide to fine tune.',
+              AppLocalizations.of(context)?.tapHowYouFeel ??
+                  'Tap how you feel today and slide to fine tune.',
               style: const TextStyle(color: _Palette.subtext, fontSize: 13),
             ),
             const SizedBox(height: 18),
@@ -1141,8 +1164,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
                         final theme = Theme.of(context);
                         final colorScheme = theme.colorScheme;
                         return Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
                             color: theme.brightness == Brightness.dark
                                 ? colorScheme.primary.withOpacity(0.2)
@@ -1186,7 +1209,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
                         size: 16, color: _Palette.subtext),
                     Text(
                       '${l10n?.resetsAt ?? 'Resets at'} 12:00 AM (${_moodResetTimezoneLabel(context)})',
-                      style: const TextStyle(fontSize: 12, color: _Palette.subtext),
+                      style: const TextStyle(
+                          fontSize: 12, color: _Palette.subtext),
                       softWrap: true,
                     ),
                   ],
@@ -1224,7 +1248,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
     } else if (_timeZoneName != null && _timeZoneName!.trim().isNotEmpty) {
       tz = _timeZoneName!.trim();
     }
-    if (tz == null || tz.isEmpty) return AppLocalizations.of(context)?.localTime ?? 'local time';
+    if (tz == null || tz.isEmpty)
+      return AppLocalizations.of(context)?.localTime ?? 'local time';
     return tz.replaceAll('_', ' ');
   }
 
@@ -1284,7 +1309,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  AppLocalizations.of(context)?.checkPlannedSessions ?? 'Check your planned sessions and daily self-care reminders.',
+                  AppLocalizations.of(context)?.checkPlannedSessions ??
+                      'Check your planned sessions and daily self-care reminders.',
                   style: TextStyle(
                     color: colorScheme.onSurface.withOpacity(0.7),
                     fontSize: 13,
@@ -1300,7 +1326,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
               return ElevatedButton(
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const UpcomingSessionsPage()),
+                  MaterialPageRoute(
+                      builder: (_) => const UpcomingSessionsPage()),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: theme.cardColor,
@@ -1404,7 +1431,7 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
 
   Widget _buildFooter() {
     final theme = Theme.of(context);
-    
+
     return Container(
       decoration: BoxDecoration(
         color: theme.cardColor,
@@ -1539,8 +1566,17 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
                 ],
               ),
             ),
-            _drawerTile(context, AppLocalizations.of(context)?.dashboard ?? 'Dashboard', Icons.home, _navigateToDashboard),
-            _drawerTile(context, AppLocalizations.of(context)?.connectCounsellor ?? 'Connect with Counsellor', Icons.chat, _openChatbot),
+            _drawerTile(
+                context,
+                AppLocalizations.of(context)?.dashboard ?? 'Dashboard',
+                Icons.home,
+                _navigateToDashboard),
+            _drawerTile(
+                context,
+                AppLocalizations.of(context)?.connectCounsellor ??
+                    'Connect with Counsellor',
+                Icons.chat,
+                _openChatbot),
             _drawerTile(
               context,
               AppLocalizations.of(context)?.historyCenter ?? 'History Center',
@@ -1548,13 +1584,27 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
               () => Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const HistoryCenterPage())),
             ),
-            _drawerTile(context, AppLocalizations.of(context)?.myWellnessPlan ?? 'My Wellness Plan', Icons.insights,
+            _drawerTile(
+                context,
+                AppLocalizations.of(context)?.myWellnessPlan ??
+                    'My Wellness Plan',
+                Icons.insights,
                 () => _openFeature('My Wellness Plan')),
             _drawerTile(
-                context, AppLocalizations.of(context)?.myJournal ?? 'My Journal', Icons.book, () => _openFeature('My Journal')),
-            _drawerTile(context, AppLocalizations.of(context)?.schedule ?? 'Schedule', Icons.calendar_today,
+                context,
+                AppLocalizations.of(context)?.myJournal ?? 'My Journal',
+                Icons.book,
+                () => _openFeature('My Journal')),
+            _drawerTile(
+                context,
+                AppLocalizations.of(context)?.schedule ?? 'Schedule',
+                Icons.calendar_today,
                 () => _openFeature('Schedule')),
-            _drawerTile(context, AppLocalizations.of(context)?.professionalGuidance ?? 'Professional Guidance', Icons.medical_services,
+            _drawerTile(
+                context,
+                AppLocalizations.of(context)?.professionalGuidance ??
+                    'Professional Guidance',
+                Icons.medical_services,
                 () => _openFeature('Professional Guidance')),
             _drawerTile(
               context,
@@ -1566,14 +1616,27 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
               ),
             ),
             const Divider(),
-            _drawerTile(context, AppLocalizations.of(context)?.aboutUs ?? 'About Us', Icons.info,
+            _drawerTile(
+                context,
+                AppLocalizations.of(context)?.aboutUs ?? 'About Us',
+                Icons.info,
                 () => _openSimplePage(const AboutPage())),
-            _drawerTile(context, AppLocalizations.of(context)?.termsConditions ?? 'Terms & Conditions', Icons.article,
+            _drawerTile(
+                context,
+                AppLocalizations.of(context)?.termsConditions ??
+                    'Terms & Conditions',
+                Icons.article,
                 () => _openSimplePage(const TermsPage())),
-            _drawerTile(context, AppLocalizations.of(context)?.privacyPolicy ?? 'Privacy Policy', Icons.lock,
+            _drawerTile(
+                context,
+                AppLocalizations.of(context)?.privacyPolicy ?? 'Privacy Policy',
+                Icons.lock,
                 () => _openSimplePage(const PrivacyPage())),
             _drawerTile(
-                context, AppLocalizations.of(context)?.logout ?? 'Logout', Icons.exit_to_app, () async => widget.onLogout()),
+                context,
+                AppLocalizations.of(context)?.logout ?? 'Logout',
+                Icons.exit_to_app,
+                () async => widget.onLogout()),
           ],
         ),
       ),
@@ -1584,7 +1647,8 @@ class _DashboardPageState extends State<DashboardPage> with LocalizedWidgetMixin
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
-  ListTile _drawerTile(BuildContext context, String title, IconData icon, VoidCallback onTap) {
+  ListTile _drawerTile(
+      BuildContext context, String title, IconData icon, VoidCallback onTap) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     return ListTile(
@@ -1620,7 +1684,7 @@ class _QuickCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    
+
     return Card(
       color: theme.cardColor,
       shape: RoundedRectangleBorder(
@@ -1706,7 +1770,7 @@ class _FooterItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    
+
     return InkWell(
       onTap: onTap,
       child: SizedBox(
@@ -1753,14 +1817,14 @@ class WellnessExtras extends StatelessWidget {
               return Card(
                 color: theme.cardColor,
                 elevation: 6,
-                shape:
-                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => onOpenFeature('Advanced Care Support'),
                   child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                     child: Row(
                       children: [
                         Container(
@@ -1794,7 +1858,9 @@ class WellnessExtras extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppLocalizations.of(context)?.advancedCareSupport ?? 'Advanced Care Support',
+                                AppLocalizations.of(context)
+                                        ?.advancedCareSupport ??
+                                    'Advanced Care Support',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
@@ -1803,7 +1869,9 @@ class WellnessExtras extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                AppLocalizations.of(context)?.professionalGuidanceWhenNeeded ?? 'Professional guidance when you need it',
+                                AppLocalizations.of(context)
+                                        ?.professionalGuidanceWhenNeeded ??
+                                    'Professional guidance when you need it',
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: colorScheme.onSurface.withOpacity(0.7),
@@ -1812,7 +1880,8 @@ class WellnessExtras extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Icon(Icons.chevron_right, color: colorScheme.onSurface.withOpacity(0.7)),
+                        Icon(Icons.chevron_right,
+                            color: colorScheme.onSurface.withOpacity(0.7)),
                       ],
                     ),
                   ),
@@ -1859,7 +1928,8 @@ class WellnessExtras extends StatelessWidget {
               return Card(
                 color: theme.cardColor,
                 elevation: 6,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -1908,10 +1978,11 @@ class WellnessExtras extends StatelessWidget {
     );
   }
 
-  Widget _buildInsightCard({required BuildContext context, required VoidCallback onTap}) {
+  Widget _buildInsightCard(
+      {required BuildContext context, required VoidCallback onTap}) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    
+
     return InkWell(
       onTap: onTap,
       child: Card(
@@ -1941,7 +2012,8 @@ class WellnessExtras extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                AppLocalizations.of(context)?.insightsReports ?? 'Insights & Reports',
+                AppLocalizations.of(context)?.insightsReports ??
+                    'Insights & Reports',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
@@ -1956,10 +2028,11 @@ class WellnessExtras extends StatelessWidget {
     );
   }
 
-  Widget _buildBoosterCard({required BuildContext context, required VoidCallback onTap}) {
+  Widget _buildBoosterCard(
+      {required BuildContext context, required VoidCallback onTap}) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    
+
     return InkWell(
       onTap: onTap,
       child: Card(
@@ -1999,7 +2072,8 @@ class WellnessExtras extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                AppLocalizations.of(context)?.mindcareBooster ?? 'MindCare Booster',
+                AppLocalizations.of(context)?.mindcareBooster ??
+                    'MindCare Booster',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
@@ -2030,7 +2104,7 @@ class _RechargePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    
+
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -2143,7 +2217,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
   final FocusNode _chatInputFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   bool _sendingMessage = false;
-  final Set<String> _sentClientMessageIds = {}; // Track sent message IDs to skip echoes
+  final Set<String> _sentClientMessageIds =
+      {}; // Track sent message IDs to skip echoes
 
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -2210,12 +2285,14 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
 
           // Add counsellor connected stamp if chat is already active
           if (activeChat['status'] == 'active') {
-            final counsellorName = activeChat['counsellor_name']?.toString() ?? 'Counsellor';
+            final counsellorName =
+                activeChat['counsellor_name']?.toString() ?? 'Counsellor';
             final now = DateTime.now();
-            final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+            final timeStr =
+                '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
             // Check if we already have a connection stamp
-            final hasConnectionStamp = _chatMessages.any((msg) => 
-              msg.isSystem && msg.text.contains('connected'));
+            final hasConnectionStamp = _chatMessages
+                .any((msg) => msg.isSystem && msg.text.contains('connected'));
             if (!hasConnectionStamp) {
               Future.delayed(const Duration(milliseconds: 300), () {
                 if (mounted) {
@@ -2482,22 +2559,23 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
 
         // Add connection stamp if chat is active and we don't have one yet
         if (_activeChat != null && _activeChat!['status'] == 'active') {
-          final hasConnectionStamp = _chatMessages.any((msg) => 
-            msg.isSystem && msg.text.contains('connected'));
+          final hasConnectionStamp = _chatMessages
+              .any((msg) => msg.isSystem && msg.text.contains('connected'));
           if (!hasConnectionStamp) {
-          final counsellorName = _activeChat!['counsellor_name']?.toString() ?? 'Counsellor';
-          final startedAt = _activeChat!['started_at'];
-          DateTime stampTime;
-          if (startedAt != null) {
-            try {
-              // Parse UTC time and convert to local timezone automatically
-              stampTime = DateTime.parse(startedAt.toString()).toLocal();
-            } catch (e) {
+            final counsellorName =
+                _activeChat!['counsellor_name']?.toString() ?? 'Counsellor';
+            final startedAt = _activeChat!['started_at'];
+            DateTime stampTime;
+            if (startedAt != null) {
+              try {
+                stampTime =
+                    parseServerToIst(startedAt.toString()) ?? DateTime.now();
+              } catch (e) {
+                stampTime = DateTime.now();
+              }
+            } else {
               stampTime = DateTime.now();
             }
-          } else {
-            stampTime = DateTime.now();
-          }
             final timeStr = _formatTime(stampTime);
             setState(() {
               _chatMessages.add(ChatMessage(
@@ -2523,14 +2601,15 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
   void _startMessagePolling() {
     // Keep polling as fallback, but prefer WebSocket
     _messagePollTimer?.cancel();
-    
+
     // Poll more frequently (every 1 second) when chat is active to detect completion quickly
-    final isActive = _activeChat != null && 
-        (_activeChat!['status'] == 'active' || _activeChat!['status'] == 'inactive');
-    final pollingInterval = isActive 
-        ? const Duration(seconds: 1)  // Check every 1 second when active
-        : const Duration(seconds: 5);  // Check every 5 seconds when not active
-    
+    final isActive = _activeChat != null &&
+        (_activeChat!['status'] == 'active' ||
+            _activeChat!['status'] == 'inactive');
+    final pollingInterval = isActive
+        ? const Duration(seconds: 1) // Check every 1 second when active
+        : const Duration(seconds: 5); // Check every 5 seconds when not active
+
     _messagePollTimer = Timer.periodic(pollingInterval, (timer) {
       if (mounted && _activeChat != null) {
         final chatId = _activeChat!['id'];
@@ -2551,12 +2630,12 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
       }
     });
   }
-  
+
   Future<void> _checkChatStatusOnly() async {
     if (_activeChat == null) return;
     final chatId = _activeChat!['id'];
     if (chatId == null) return;
-    
+
     try {
       print('[User Chat] Checking chat status for chat $chatId');
       final chatList = await _api.getChatList();
@@ -2564,13 +2643,14 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
         (chat) => chat['id'] == chatId,
         orElse: () => <String, dynamic>{},
       );
-      
+
       if (currentChat.isNotEmpty) {
         final previousStatus = _activeChat!['status']?.toString() ?? '';
         final currentStatus = currentChat['status']?.toString() ?? '';
-        
-        print('[User Chat] Status check: previous="$previousStatus", current="$currentStatus"');
-        
+
+        print(
+            '[User Chat] Status check: previous="$previousStatus", current="$currentStatus"');
+
         // Check if chat became completed (counsellor ended it)
         if (currentStatus == 'completed' && previousStatus != 'completed') {
           print('[User Chat] Chat completed by counsellor!');
@@ -2581,8 +2661,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
             // Add disconnect stamp
             final now = DateTime.now();
             final timeStr = _formatTime(now);
-            final hasDisconnectStamp = _chatMessages.any((msg) => 
-              msg.isSystem && msg.text.contains('disconnected'));
+            final hasDisconnectStamp = _chatMessages.any(
+                (msg) => msg.isSystem && msg.text.contains('disconnected'));
             if (!hasDisconnectStamp) {
               _addSystemMessage('Chat disconnected at $timeStr');
             }
@@ -2590,7 +2670,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
             _closeWebSocket();
             _messagePollTimer?.cancel();
             _messagePollTimer = null;
-            
+
             // Automatically show rating dialog when session is completed
             _showRatingDialogForCompletedSession(chatId);
           }
@@ -2610,7 +2690,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
 
   Future<void> _showRatingDialogForCompletedSession(int chatId) async {
     if (!mounted) return;
-    
+
     // Show rating dialog - it will return true if rating was submitted, false if skipped
     await showDialog<bool>(
       context: context,
@@ -2634,7 +2714,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
             if (mounted) {
               // Handle "already rated" error gracefully - treat as success
               final errorMessage = e.toString().toLowerCase();
-              if (errorMessage.contains('already rated') || 
+              if (errorMessage.contains('already rated') ||
                   errorMessage.contains('you have already rated')) {
                 // Rating was already submitted, close dialog and return true
                 Navigator.pop(context, true);
@@ -2648,7 +2728,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
         },
       ),
     );
-    
+
     // After rating dialog is closed (submitted or skipped), close chat page and return to homepage
     // Use a small delay to ensure dialog is fully dismissed before navigating
     if (mounted) {
@@ -2737,7 +2817,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
             if (messageType == 'chat_status_update') {
               print('[User Chat] Received chat_status_update message');
               final newStatus = messageData['new_status']?.toString();
-              
+
               // Check if chat became completed
               if (newStatus == 'completed' && mounted && _activeChat != null) {
                 print('[User Chat] Chat completed via WebSocket status update');
@@ -2751,9 +2831,10 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                   });
                   // Add disconnect stamp
                   final now = DateTime.now();
-                  final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-                  final hasDisconnectStamp = _chatMessages.any((msg) => 
-                    msg.isSystem && msg.text.contains('disconnected'));
+                  final timeStr =
+                      '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+                  final hasDisconnectStamp = _chatMessages.any((msg) =>
+                      msg.isSystem && msg.text.contains('disconnected'));
                   if (!hasDisconnectStamp) {
                     _addSystemMessage('Chat disconnected at $timeStr');
                   }
@@ -2764,15 +2845,18 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                 }
                 return;
               }
-              
+
               if (newStatus == 'active' && mounted) {
                 // Check if we need to add connection stamp
-                final hasConnectionStamp = _chatMessages.any((msg) => 
-                  msg.isSystem && msg.text.contains('connected'));
+                final hasConnectionStamp = _chatMessages.any(
+                    (msg) => msg.isSystem && msg.text.contains('connected'));
                 if (!hasConnectionStamp && _activeChat != null) {
-                  final counsellorName = _activeChat!['counsellor_name']?.toString() ?? 'Counsellor';
+                  final counsellorName =
+                      _activeChat!['counsellor_name']?.toString() ??
+                          'Counsellor';
                   final now = DateTime.now();
-                  final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+                  final timeStr =
+                      '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
                   setState(() {
                     _chatMessages.add(ChatMessage(
                       text: '$counsellorName connected at $timeStr',
@@ -2780,7 +2864,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                       isSystem: true,
                       timestamp: now,
                     ));
-                    _chatMessages.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+                    _chatMessages
+                        .sort((a, b) => a.timestamp.compareTo(b.timestamp));
                   });
                   _scrollToBottom();
                 }
@@ -2823,12 +2908,14 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                 ? DateTime.tryParse(timestampStr) ?? DateTime.now()
                 : DateTime.now();
             final messageId = messageData['message_id']?.toString();
-            final clientMessageId = messageData['client_message_id']?.toString();
+            final clientMessageId =
+                messageData['client_message_id']?.toString();
 
             if (messageText.isNotEmpty && mounted) {
               // CRITICAL: Use client_message_id to detect echoes of our own messages
               // If this is an echo of a message we just sent (same client_message_id), skip it
-              if (clientMessageId != null && _sentClientMessageIds.contains(clientMessageId)) {
+              if (clientMessageId != null &&
+                  _sentClientMessageIds.contains(clientMessageId)) {
                 print(
                     '[User Chat] ✗ ECHO - Skipping echo of our own message: "$messageText" | client_message_id: $clientMessageId');
                 // Remove from tracking set after a delay to prevent memory leak
@@ -2837,15 +2924,15 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                 });
                 return;
               }
-              
+
               // CRITICAL: Always show messages from different senders
               // Only skip duplicates from the same sender (optimistic update case)
               bool alreadyExists = false;
-              
+
               // First check: Is this from a different sender? If yes, ALWAYS show it
-              final isFromDifferentSender = _chatMessages.isEmpty ||
-                  _chatMessages.last.isUser != isUser;
-              
+              final isFromDifferentSender =
+                  _chatMessages.isEmpty || _chatMessages.last.isUser != isUser;
+
               if (isFromDifferentSender) {
                 // Message from different sender - ALWAYS add it (recipient should see all new messages)
                 print(
@@ -2926,7 +3013,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
             print('[User Chat] WebSocket closed, checking status immediately');
             _checkChatStatusOnly();
           }
-          
+
           // WebSocket closed - only reconnect if chat is still active or inactive
           if (mounted &&
               _activeChat != null &&
@@ -2981,10 +3068,12 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
       bool statusChanged = false;
       final previousStatus = _activeChat!['status']?.toString() ?? '';
       final currentStatus = currentChat['status']?.toString() ?? '';
-      
+
       // CRITICAL: Check for completed status FIRST, regardless of other conditions
       // This ensures we detect completion even if chat is not in active/inactive state
-      if (currentChat.isNotEmpty && currentStatus == 'completed' && previousStatus != 'completed') {
+      if (currentChat.isNotEmpty &&
+          currentStatus == 'completed' &&
+          previousStatus != 'completed') {
         print('[User Chat] Chat completed by counsellor!');
         statusChanged = true;
         if (mounted) {
@@ -2994,8 +3083,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
           // Add disconnect stamp
           final now = DateTime.now();
           final timeStr = _formatTime(now);
-          final hasDisconnectStamp = _chatMessages.any((msg) => 
-            msg.isSystem && msg.text.contains('disconnected'));
+          final hasDisconnectStamp = _chatMessages
+              .any((msg) => msg.isSystem && msg.text.contains('disconnected'));
           if (!hasDisconnectStamp) {
             _addSystemMessage('Chat disconnected at $timeStr');
           }
@@ -3003,20 +3092,19 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
           _closeWebSocket();
           _messagePollTimer?.cancel();
           _messagePollTimer = null;
-          
+
           // Automatically show rating dialog when session is completed
           _showRatingDialogForCompletedSession(chatId);
         }
         // Don't continue processing if chat is completed
         return;
       }
-      
+
       if (currentChat.isNotEmpty &&
           (currentChat['status'] == 'active' ||
               currentChat['status'] == 'inactive')) {
         // Chat became active or inactive, update status and connect WebSocket
-        if (previousStatus != 'active' &&
-            previousStatus != 'inactive') {
+        if (previousStatus != 'active' && previousStatus != 'inactive') {
           statusChanged = true;
           if (mounted) {
             setState(() {
@@ -3024,15 +3112,17 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
               _webSocketConnectionFailed =
                   false; // Reset failure flag when chat becomes active/inactive
             });
-            
+
             // Add counsellor connected stamp when chat becomes active
             if (currentStatus == 'active' && previousStatus == 'queued') {
-              final counsellorName = currentChat['counsellor_name']?.toString() ?? 'Counsellor';
+              final counsellorName =
+                  currentChat['counsellor_name']?.toString() ?? 'Counsellor';
               final now = DateTime.now();
-              final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+              final timeStr =
+                  '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
               _addSystemMessage('$counsellorName connected at $timeStr');
             }
-            
+
             // Load all messages when chat becomes active/inactive
             _loadChatMessages();
             // Connect WebSocket for real-time messaging (only if not already failed)
@@ -3157,16 +3247,18 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
 
       // Verify backend connectivity first (with auto-detection)
       print('[Call] Checking backend connectivity...');
-      final isBackendHealthy = await ApiClient.checkBackendHealth(autoRetry: true);
+      final isBackendHealthy =
+          await ApiClient.checkBackendHealth(autoRetry: true);
       if (!isBackendHealthy) {
         // Try one more time with forced re-detection
         print('[Call] Attempting to re-detect backend port...');
         await ApiClient.refreshBackendPort();
-        final retryHealthy = await ApiClient.checkBackendHealth(autoRetry: false);
+        final retryHealthy =
+            await ApiClient.checkBackendHealth(autoRetry: false);
         if (!retryHealthy && mounted) {
           final baseUrl = ApiClient.base.replaceAll('/api', '');
-          final platform = defaultTargetPlatform == TargetPlatform.android 
-              ? 'Android emulator' 
+          final platform = defaultTargetPlatform == TargetPlatform.android
+              ? 'Android emulator'
               : 'device';
           showErrorSnackBar(
             context,
@@ -3211,7 +3303,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
       if (mounted) {
         String errorMessage;
         if (e.toString().contains('wallet')) {
-          errorMessage = 'Insufficient wallet balance. Please add minutes to your wallet.';
+          errorMessage =
+              'Insufficient wallet balance. Please add minutes to your wallet.';
         } else if (e.toString().contains('Cannot connect to backend')) {
           // Extract the error message from ApiClientException
           errorMessage = e.toString().replaceAll('ApiClientException: ', '');
@@ -3251,7 +3344,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
       clientMessageId = _uuid.v4();
       // Track this ID so we can skip the echo when it comes back
       _sentClientMessageIds.add(clientMessageId);
-      
+
       setState(() {
         _chatMessages.add(ChatMessage(text: text, isUser: true));
       });
@@ -3351,14 +3444,16 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
           print('[User Chat] Error ending chat session: $e');
           // Handle "already completed" error gracefully - don't show error
           final errorMessage = e.toString().toLowerCase();
-          if (errorMessage.contains('cannot be ended') && 
-              (errorMessage.contains('completed') || errorMessage.contains('already'))) {
+          if (errorMessage.contains('cannot be ended') &&
+              (errorMessage.contains('completed') ||
+                  errorMessage.contains('already'))) {
             // Session is already completed, which is fine - continue without showing error
             print('[User Chat] Session already completed - continuing');
           } else {
             // Only show error for other types of failures
             if (mounted) {
-              showErrorSnackBar(context, 'Note: Failed to end session on server: $e');
+              showErrorSnackBar(
+                  context, 'Note: Failed to end session on server: $e');
             }
           }
         }
@@ -3752,9 +3847,11 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                       focusNode: _chatInputFocusNode,
                       maxLines: null,
                       textInputAction: TextInputAction.send,
-                      enabled: _activeChat != null && _activeChat!['status'] != 'completed',
+                      enabled: _activeChat != null &&
+                          _activeChat!['status'] != 'completed',
                       decoration: InputDecoration(
-                        hintText: _activeChat != null && _activeChat!['status'] == 'completed'
+                        hintText: _activeChat != null &&
+                                _activeChat!['status'] == 'completed'
                             ? 'Chat session ended'
                             : 'Type your message...',
                         filled: true,
@@ -3767,7 +3864,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                             horizontal: 20, vertical: 12),
                       ),
                       onSubmitted: (_) {
-                        if (_activeChat != null && _activeChat!['status'] != 'completed') {
+                        if (_activeChat != null &&
+                            _activeChat!['status'] != 'completed') {
                           _sendMessage();
                         }
                       },
@@ -3797,7 +3895,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
 
   Widget _buildChatBubble(ChatMessage message) {
     final isUser = message.isUser;
-    
+
     // System messages (stamps) are centered
     if (message.isSystem) {
       return Padding(
@@ -3807,7 +3905,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
           children: [
             Flexible(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: Colors.grey[200],
                   borderRadius: BorderRadius.circular(16),
@@ -3836,7 +3935,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
         ),
       );
     }
-    
+
     // Regular chat messages
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -3871,9 +3970,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                 ],
               ),
               child: Column(
-                crossAxisAlignment: isUser
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
+                crossAxisAlignment:
+                    isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                 children: [
                   Text(
                     message.text,
@@ -3888,9 +3986,7 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                     _formatTime(message.timestamp),
                     style: TextStyle(
                       fontSize: 10,
-                      color: isUser
-                          ? Colors.white70
-                          : Colors.grey[600],
+                      color: isUser ? Colors.white70 : Colors.grey[600],
                     ),
                   ),
                 ],
@@ -3925,20 +4021,23 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                 onPressed: () async {
                   // Back button should only navigate back, NOT end the chat
                   // Only the "End Chat" button should end the session and show rating
-                  print('[User Chat] Back button pressed - navigating back (chat NOT ended)');
-                  
+                  print(
+                      '[User Chat] Back button pressed - navigating back (chat NOT ended)');
+
                   try {
                     // Close WebSocket connection (but don't end the session)
                     _closeWebSocket();
                     _messagePollTimer?.cancel();
                     _messagePollTimer = null;
                   } catch (e) {
-                    print('[User Chat] Error closing WebSocket on back button: $e');
+                    print(
+                        '[User Chat] Error closing WebSocket on back button: $e');
                   }
 
                   // Simply navigate back without ending the chat
                   if (mounted) {
-                    Navigator.pop(context, false); // false = don't refresh wallet (chat still active)
+                    Navigator.pop(context,
+                        false); // false = don't refresh wallet (chat still active)
                   }
                 },
               )
@@ -3989,13 +4088,16 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                           // End the session via API
                           bool sessionEnded = false;
                           String? currentStatus = chatStatus;
-                          if (chatStatus == 'active' || chatStatus == 'inactive') {
+                          if (chatStatus == 'active' ||
+                              chatStatus == 'inactive') {
                             try {
                               final result = await _api.endSession(chatId);
-                              print('[User Chat] Chat $chatId ended successfully: $result');
-                              
+                              print(
+                                  '[User Chat] Chat $chatId ended successfully: $result');
+
                               // Check if session was already ended - if so, refresh chat status from backend
-                              if (result['status'] == 'already_ended' || result['status'] == 'ended') {
+                              if (result['status'] == 'already_ended' ||
+                                  result['status'] == 'ended') {
                                 // Refresh chat list to get updated status
                                 try {
                                   final chatList = await _api.getChatList();
@@ -4006,12 +4108,15 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                                   if (updatedChat.isNotEmpty && mounted) {
                                     setState(() {
                                       _activeChat = updatedChat;
-                                      currentStatus = updatedChat['status'] as String?;
+                                      currentStatus =
+                                          updatedChat['status'] as String?;
                                     });
-                                    print('[User Chat] Refreshed chat status to: $currentStatus');
+                                    print(
+                                        '[User Chat] Refreshed chat status to: $currentStatus');
                                   }
                                 } catch (e) {
-                                  print('[User Chat] Error refreshing chat status: $e');
+                                  print(
+                                      '[User Chat] Error refreshing chat status: $e');
                                   // Fallback: assume it's completed if session was already ended
                                   if (mounted && _activeChat != null) {
                                     setState(() {
@@ -4029,15 +4134,17 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                                   });
                                 }
                               }
-                              
+
                               sessionEnded = true;
                               // Small delay to ensure backend has processed the status change
-                              await Future.delayed(const Duration(milliseconds: 500));
+                              await Future.delayed(
+                                  const Duration(milliseconds: 500));
                             } catch (e) {
-                              print('[User Chat] Error calling endSession API: $e');
+                              print(
+                                  '[User Chat] Error calling endSession API: $e');
                               if (mounted) {
-                                showErrorSnackBar(
-                                    context, 'Failed to end chat: ${e.toString()}');
+                                showErrorSnackBar(context,
+                                    'Failed to end chat: ${e.toString()}');
                                 // Still show rating dialog even if ending failed
                               }
                             }
@@ -4047,7 +4154,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
 
                           // Show rating dialog if chat was active, inactive, or completed
                           // Only show if session was successfully ended or already completed
-                          if (sessionEnded || currentStatus == 'completed' ||
+                          if (sessionEnded ||
+                              currentStatus == 'completed' ||
                               currentStatus == 'inactive') {
                             // Show rating dialog
                             await showDialog(
@@ -4070,16 +4178,19 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                                   } catch (e) {
                                     if (mounted) {
                                       // Handle "already rated" error gracefully - treat as success
-                                      final errorMessage = e.toString().toLowerCase();
-                                      if (errorMessage.contains('already rated') || 
-                                          errorMessage.contains('you have already rated')) {
+                                      final errorMessage =
+                                          e.toString().toLowerCase();
+                                      if (errorMessage
+                                              .contains('already rated') ||
+                                          errorMessage.contains(
+                                              'you have already rated')) {
                                         // Rating was already submitted, just close dialog silently
                                         // or show a success message
                                         showSuccessSnackBar(context,
                                             'Thank you for your feedback!');
                                       } else {
-                                        showErrorSnackBar(
-                                            context, 'Failed to submit rating: $e');
+                                        showErrorSnackBar(context,
+                                            'Failed to submit rating: $e');
                                       }
                                     }
                                   }
@@ -4099,7 +4210,8 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
                       // Close chat screen and return to dashboard
                       if (mounted) {
                         // Navigate back to home screen (first route) to ensure we're on the dashboard
-                        Navigator.of(context).popUntil((route) => route.isFirst);
+                        Navigator.of(context)
+                            .popUntil((route) => route.isFirst);
                       }
                     }
                   },
@@ -4158,7 +4270,6 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
   bool genderExpanded = false;
   String? selectedGender;
 
-
   late TextEditingController _nameCtrl;
   late TextEditingController _nicknameCtrl;
   late TextEditingController _emailCtrl;
@@ -4170,7 +4281,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
   Uint8List? _photoBytes; // Store bytes for web image display
   String? _existingPhotoUrl;
   final ImagePicker _picker = ImagePicker();
-  
+
   // Country code selector for phone
   final List<Map<String, String>> _dialCodes = const [
     {'country': 'US', 'code': '+1', 'name': 'United States'},
@@ -4184,25 +4295,29 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
     {'country': 'JP', 'code': '+81', 'name': 'Japan'},
     {'country': 'CN', 'code': '+86', 'name': 'China'},
   ];
-  Map<String, String> _selectedDial = const {'country': 'IN', 'code': '+91', 'name': 'India'};
+  Map<String, String> _selectedDial = const {
+    'country': 'IN',
+    'code': '+91',
+    'name': 'India'
+  };
 
-   Widget genderOption(String value) {
-  return InkWell(
-    onTap: () {
-      setState(() {
-        selectedGender = value;
-        _gender = value;
-        genderExpanded = false;
-      });
-    },
-    child: Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      child: Text(value),
-    ),
-  );
-}
-  
+  Widget genderOption(String value) {
+    return InkWell(
+      onTap: () {
+        setState(() {
+          selectedGender = value;
+          _gender = value;
+          genderExpanded = false;
+        });
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        child: Text(value),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -4223,19 +4338,23 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           if (phoneValue.toString().startsWith(dial['code']!)) {
             _selectedDial = dial;
             // Remove country code from phone number
-            final phoneWithoutCode = phoneValue.toString().substring(dial['code']!.length).trim();
-            _phoneCtrl.text = phoneWithoutCode.replaceAll(RegExp(r'[^0-9]'), '');
+            final phoneWithoutCode =
+                phoneValue.toString().substring(dial['code']!.length).trim();
+            _phoneCtrl.text =
+                phoneWithoutCode.replaceAll(RegExp(r'[^0-9]'), '');
             codeFound = true;
             break;
           }
         }
         if (!codeFound) {
           // If no matching country code found, use default and extract digits
-          _phoneCtrl.text = phoneValue.toString().replaceAll(RegExp(r'[^0-9]'), '');
+          _phoneCtrl.text =
+              phoneValue.toString().replaceAll(RegExp(r'[^0-9]'), '');
         }
       } else {
         // No country code, just extract digits
-        _phoneCtrl.text = phoneValue.toString().replaceAll(RegExp(r'[^0-9]'), '');
+        _phoneCtrl.text =
+            phoneValue.toString().replaceAll(RegExp(r'[^0-9]'), '');
       }
     }
     _ageCtrl = TextEditingController(
@@ -4272,19 +4391,20 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
             maxHeight: 2048,
           );
           if (picked == null) return;
-          
+
           // Handle web XFile
           final imageBytes = await picked.readAsBytes();
           final fileSize = imageBytes.length;
           const maxSize = 5 * 1024 * 1024; // 5MB
-          
+
           if (fileSize > maxSize) {
             if (mounted) {
               showDialog(
                 context: context,
                 builder: (_) => AlertDialog(
                   title: const Text('File Too Large'),
-                  content: const Text('Image size exceeds 5MB limit. Please take a new photo.'),
+                  content: const Text(
+                      'Image size exceeds 5MB limit. Please take a new photo.'),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
@@ -4296,7 +4416,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
             }
             return;
           }
-          
+
           setState(() {
             _pickedFile = picked;
             _photoBytes = imageBytes;
@@ -4309,7 +4429,8 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
               context: context,
               builder: (_) => AlertDialog(
                 title: const Text('Camera Access Required'),
-                content: Text('Please allow camera access in your browser settings.\n\nError: $e'),
+                content: Text(
+                    'Please allow camera access in your browser settings.\n\nError: $e'),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -4322,7 +4443,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           return;
         }
       }
-      
+
       // For mobile: Opens the default system camera app
       final picked = await _picker.pickImage(
         source: ImageSource.camera,
@@ -4331,10 +4452,10 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
         maxHeight: 2048,
       );
       if (picked == null) return;
-      
+
       // For mobile platforms, handle File
       final file = File(picked.path);
-      
+
       // Validate file size (5MB limit)
       final fileSize = await file.length();
       const maxSize = 5 * 1024 * 1024; // 5MB
@@ -4344,7 +4465,8 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
             context: context,
             builder: (_) => AlertDialog(
               title: const Text('File Too Large'),
-              content: const Text('Image size exceeds 5MB limit. Please take a new photo.'),
+              content: const Text(
+                  'Image size exceeds 5MB limit. Please take a new photo.'),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
@@ -4356,7 +4478,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
         }
         return;
       }
-      
+
       // Validate file type - ensure it's a valid image
       final extension = picked.path.toLowerCase().split('.').last;
       if (extension != 'jpg' && extension != 'jpeg' && extension != 'png') {
@@ -4377,7 +4499,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
         }
         return;
       }
-      
+
       setState(() {
         _photo = file;
         _pickedFile = picked;
@@ -4389,7 +4511,8 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           context: context,
           builder: (_) => AlertDialog(
             title: const Text('Error'),
-            content: Text('Failed to capture image: $e\n\nPlease ensure camera permissions are granted.'),
+            content: Text(
+                'Failed to capture image: $e\n\nPlease ensure camera permissions are granted.'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -4411,21 +4534,22 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
         maxHeight: 2048,
       );
       if (picked == null) return;
-      
+
       // For web, we need to handle XFile differently
       if (kIsWeb) {
         // On web, use XFile directly and read bytes
         final imageBytes = await picked.readAsBytes();
         final fileSize = imageBytes.length;
         const maxSize = 5 * 1024 * 1024; // 5MB
-        
+
         if (fileSize > maxSize) {
           if (mounted) {
             showDialog(
               context: context,
               builder: (_) => AlertDialog(
                 title: const Text('File Too Large'),
-                content: const Text('Image size exceeds 5MB limit. Please choose a smaller image.'),
+                content: const Text(
+                    'Image size exceeds 5MB limit. Please choose a smaller image.'),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -4437,7 +4561,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           }
           return;
         }
-        
+
         // Validate file type
         final extension = picked.name.toLowerCase().split('.').last;
         if (extension != 'jpg' && extension != 'jpeg' && extension != 'png') {
@@ -4458,7 +4582,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           }
           return;
         }
-        
+
         // Store bytes for display on web
         setState(() {
           _pickedFile = picked;
@@ -4468,7 +4592,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
       } else {
         // For mobile platforms, use File
         final file = File(picked.path);
-        
+
         // Validate file size (5MB limit)
         final fileSize = await file.length();
         const maxSize = 5 * 1024 * 1024; // 5MB
@@ -4478,7 +4602,8 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
               context: context,
               builder: (_) => AlertDialog(
                 title: const Text('File Too Large'),
-                content: const Text('Image size exceeds 5MB limit. Please choose a smaller image.'),
+                content: const Text(
+                    'Image size exceeds 5MB limit. Please choose a smaller image.'),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -4490,7 +4615,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           }
           return;
         }
-        
+
         // Validate file type
         final extension = picked.path.toLowerCase().split('.').last;
         if (extension != 'jpg' && extension != 'jpeg' && extension != 'png') {
@@ -4511,7 +4636,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           }
           return;
         }
-        
+
         setState(() {
           _photo = file;
           _pickedFile = picked;
@@ -4602,7 +4727,8 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
       filled: true,
       fillColor: theme.inputDecorationTheme.fillColor ?? theme.cardColor,
       labelStyle: TextStyle(color: theme.textTheme.bodySmall?.color),
-      hintStyle: TextStyle(color: theme.textTheme.bodySmall?.color?.withOpacity(0.6)),
+      hintStyle:
+          TextStyle(color: theme.textTheme.bodySmall?.color?.withOpacity(0.6)),
     );
   }
 
@@ -4623,20 +4749,20 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
 
     try {
       final api = ApiClient();
-      
+
       // Combine country code with phone number
       final phoneNumber = _phoneCtrl.text.trim().isNotEmpty
           ? '${_selectedDial['code']}${_phoneCtrl.text.trim()}'
           : null;
-      
+
       Map<String, dynamic> result;
-      
+
       // If a photo is selected, use updateProfile (supports photo upload)
       if (_photo != null || _pickedFile != null || _photoBytes != null) {
         dynamic photoFile;
         Uint8List? photoBytes;
         String? photoFileName;
-        
+
         if (kIsWeb) {
           // On web, use XFile or bytes
           if (_photoBytes != null && _pickedFile != null) {
@@ -4654,12 +4780,17 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           photoBytes = null;
           photoFileName = null;
         }
-        
+
         result = await api.updateProfile(
-          fullName: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : null,
-          nickname: _nicknameCtrl.text.trim().isNotEmpty ? _nicknameCtrl.text.trim() : null,
+          fullName:
+              _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : null,
+          nickname: _nicknameCtrl.text.trim().isNotEmpty
+              ? _nicknameCtrl.text.trim()
+              : null,
           phone: phoneNumber,
-          age: _ageCtrl.text.trim().isNotEmpty ? int.tryParse(_ageCtrl.text.trim()) : null,
+          age: _ageCtrl.text.trim().isNotEmpty
+              ? int.tryParse(_ageCtrl.text.trim())
+              : null,
           gender: _gender.isNotEmpty ? _gender : null,
           photoFile: photoFile,
           photoBytes: photoBytes,
@@ -4668,14 +4799,20 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
       } else {
         // No photo selected, use updateUserSettings
         final settings = await api.updateUserSettings(
-          fullName: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : null,
-          nickname: _nicknameCtrl.text.trim().isNotEmpty ? _nicknameCtrl.text.trim() : null,
-          email: _emailCtrl.text.trim().isNotEmpty ? _emailCtrl.text.trim() : null,
+          fullName:
+              _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : null,
+          nickname: _nicknameCtrl.text.trim().isNotEmpty
+              ? _nicknameCtrl.text.trim()
+              : null,
+          email:
+              _emailCtrl.text.trim().isNotEmpty ? _emailCtrl.text.trim() : null,
           phone: phoneNumber,
-          age: _ageCtrl.text.trim().isNotEmpty ? int.tryParse(_ageCtrl.text.trim()) : null,
+          age: _ageCtrl.text.trim().isNotEmpty
+              ? int.tryParse(_ageCtrl.text.trim())
+              : null,
           gender: _gender.isNotEmpty ? _gender : null,
         );
-        
+
         result = {
           'full_name': settings.fullName,
           'nickname': settings.nickname,
@@ -4685,7 +4822,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           'profile_photo': null,
         };
       }
-      
+
       // Update email separately if needed (email is handled by settings endpoint)
       // This applies to both cases (with or without photo)
       if (_emailCtrl.text.trim().isNotEmpty) {
@@ -4715,12 +4852,14 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
         'full_name': result['full_name'] ?? _nameCtrl.text.trim(),
         'nickname': result['nickname'] ?? _nicknameCtrl.text.trim(),
         'email': _emailCtrl.text.trim(),
-        'phone': result['phone'] ?? phoneNumber ?? '${_selectedDial['code']}${_phoneCtrl.text.trim()}',
+        'phone': result['phone'] ??
+            phoneNumber ??
+            '${_selectedDial['code']}${_phoneCtrl.text.trim()}',
         'age': result['age'] ?? int.tryParse(_ageCtrl.text.trim()),
         'gender': result['gender'] ?? _gender,
         'profile_photo': result['profile_photo'] ?? _existingPhotoUrl,
       };
-      
+
       // Show success message
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -4731,7 +4870,7 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           ),
         );
       }
-      
+
       Navigator.pop(context, updated);
     } catch (e) {
       if (!mounted) return;
@@ -4773,9 +4912,12 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('My Profile', style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor)),
+        title: Text('My Profile',
+            style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor)),
         backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
-        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
+        iconTheme:
+            IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -4783,105 +4925,119 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                CircleAvatar(
-                  radius: 36,
-                  backgroundColor: _Palette.primary,
-                  backgroundImage: _photo != null
-                      ? FileImage(_photo!) as ImageProvider
-                      : (_photoBytes != null
-                          ? MemoryImage(_photoBytes!) as ImageProvider
-                          : (_existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty
-                              ? NetworkImage(_existingPhotoUrl!) as ImageProvider
-                              : null)),
-                  child: _photo == null && _photoBytes == null && (_existingPhotoUrl == null || _existingPhotoUrl!.isEmpty)
-                      ? Text(
-                          displayName.isNotEmpty
-                              ? displayName[0].toUpperCase()
-                              : 'U',
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 20),
-                        )
-                      : null,
-                ),
-                Positioned(
-                  right: -2,
-                  bottom: -2,
-                  child: InkWell(
-                    onTap: _showPhotoOptions,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                              color: Theme.of(context).shadowColor.withOpacity(0.12),
-                              blurRadius: 4),
-                        ],
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircleAvatar(
+                    radius: 36,
+                    backgroundColor: _Palette.primary,
+                    backgroundImage: _photo != null
+                        ? FileImage(_photo!) as ImageProvider
+                        : (_photoBytes != null
+                            ? MemoryImage(_photoBytes!) as ImageProvider
+                            : (_existingPhotoUrl != null &&
+                                    _existingPhotoUrl!.isNotEmpty
+                                ? NetworkImage(_existingPhotoUrl!)
+                                    as ImageProvider
+                                : null)),
+                    child: _photo == null &&
+                            _photoBytes == null &&
+                            (_existingPhotoUrl == null ||
+                                _existingPhotoUrl!.isEmpty)
+                        ? Text(
+                            displayName.isNotEmpty
+                                ? displayName[0].toUpperCase()
+                                : 'U',
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 20),
+                          )
+                        : null,
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: InkWell(
+                      onTap: _showPhotoOptions,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                                color: Theme.of(context)
+                                    .shadowColor
+                                    .withOpacity(0.12),
+                                blurRadius: 4),
+                          ],
+                        ),
+                        child: Icon(Icons.camera_alt,
+                            size: 18, color: _Palette.primary),
                       ),
-                      child: Icon(Icons.camera_alt,
-                          size: 18, color: _Palette.primary),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              displayName,
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).textTheme.titleLarge?.color),
-            ),
-            const SizedBox(height: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Profile Completion: $completionPercent%',
-                  style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: completionPercent / 100,
-                  color: Theme.of(context).primaryColor,
-                  backgroundColor: Theme.of(context).dividerColor,
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Form(
-              key: _formKey,
-              child: Column(
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                displayName,
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).textTheme.titleLarge?.color),
+              ),
+              const SizedBox(height: 10),
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Text(
+                    'Profile Completion: $completionPercent%',
+                    style: TextStyle(
+                        color: Theme.of(context).textTheme.bodyMedium?.color),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(
+                    value: completionPercent / 100,
+                    color: Theme.of(context).primaryColor,
+                    backgroundColor: Theme.of(context).dividerColor,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 8, bottom: 8),
                       child: Text(
-                        AppLocalizations.of(context)?.personalInformation ?? 'Personal Information',
+                        AppLocalizations.of(context)?.personalInformation ??
+                            'Personal Information',
                         style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
-                            color: Theme.of(context).textTheme.titleLarge?.color),
+                            color:
+                                Theme.of(context).textTheme.titleLarge?.color),
                       ),
                     ),
                     TextFormField(
                       controller: _nameCtrl,
-                      decoration: _inputDecoration(AppLocalizations.of(context)?.fullName ?? 'Full Name'),
+                      decoration: _inputDecoration(
+                          AppLocalizations.of(context)?.fullName ??
+                              'Full Name'),
                       textCapitalization: TextCapitalization.words,
                       inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z\s]')),
+                        FilteringTextInputFormatter.allow(
+                            RegExp(r'[A-Za-z\s]')),
                         LengthLimitingTextInputFormatter(120),
                       ],
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return AppLocalizations.of(context)?.enterName ?? 'Enter name';
+                          return AppLocalizations.of(context)?.enterName ??
+                              'Enter name';
                         }
                         if (!RegExp(r'^[A-Za-z\s]+$').hasMatch(value.trim())) {
                           return 'Name can only contain letters and spaces';
@@ -4895,8 +5051,9 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
                     const SizedBox(height: 10),
                     TextFormField(
                       controller: _nicknameCtrl,
-                      decoration: _inputDecoration(
-                          AppLocalizations.of(context)?.nicknameShownToCounsellors ?? 'Nickname (shown to counsellors & doctors)'),
+                      decoration: _inputDecoration(AppLocalizations.of(context)
+                              ?.nicknameShownToCounsellors ??
+                          'Nickname (shown to counsellors & doctors)'),
                       textCapitalization: TextCapitalization.words,
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z]')),
@@ -4917,7 +5074,8 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
                     const SizedBox(height: 10),
                     TextFormField(
                       controller: _ageCtrl,
-                      decoration: _inputDecoration(AppLocalizations.of(context)?.age ?? 'Age'),
+                      decoration: _inputDecoration(
+                          AppLocalizations.of(context)?.age ?? 'Age'),
                       keyboardType: TextInputType.number,
                       inputFormatters: [
                         FilteringTextInputFormatter.digitsOnly,
@@ -4937,104 +5095,109 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
                       },
                     ),
                     const SizedBox(height: 10),
-                   Builder(
-                          builder: (context) {
-                            final l10n = AppLocalizations.of(context);
-                        
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n?.gender ?? 'Gender',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey,
-                                  ),
+                    Builder(
+                      builder: (context) {
+                        final l10n = AppLocalizations.of(context);
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n?.gender ?? 'Gender',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            InkWell(
+                              onTap: () {
+                                setState(() {
+                                  genderExpanded = !genderExpanded;
+                                });
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 14),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
                                 ),
-                                const SizedBox(height: 6),
-                        
-                                InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      genderExpanded = !genderExpanded;
-                                    });
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      selectedGender ?? 'Select gender',
+                                      style: TextStyle(
+                                        color: selectedGender == null
+                                            ? Colors.grey
+                                            : Colors.black,
+                                      ),
                                     ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          selectedGender ?? 'Select gender',
-                                          style: TextStyle(
-                                            color: selectedGender == null
-                                                ? Colors.grey
-                                                : Colors.black,
-                                          ),
-                                        ),
-                                        Icon(
-                                          genderExpanded
-                                              ? Icons.keyboard_arrow_up
-                                              : Icons.keyboard_arrow_down,
-                                          color: Colors.grey,
-                                        ),
-                                      ],
+                                    Icon(
+                                      genderExpanded
+                                          ? Icons.keyboard_arrow_up
+                                          : Icons.keyboard_arrow_down,
+                                      color: Colors.grey,
                                     ),
-                                  ),
+                                  ],
                                 ),
-                        
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 220),
-                                  height: genderExpanded ? null : 0,
-                                  child: genderExpanded
-                                      ? Container(
-                                          margin: const EdgeInsets.only(top: 6),
-                                          decoration: BoxDecoration(
-                                            color: Colors.grey.shade100,
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: Column(
-                                            children: [
-                                              genderOption('Male'),
-                                              genderOption('Female'),
-                                              genderOption('Other'),
-                                              genderOption('Prefer not to say'),
-                                            ],
-                                          ),
-                                        )
-                                      : const SizedBox(),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
+                              ),
+                            ),
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              height: genderExpanded ? null : 0,
+                              child: genderExpanded
+                                  ? Container(
+                                      margin: const EdgeInsets.only(top: 6),
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey.shade100,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          genderOption('Male'),
+                                          genderOption('Female'),
+                                          genderOption('Other'),
+                                          genderOption('Prefer not to say'),
+                                        ],
+                                      ),
+                                    )
+                                  : const SizedBox(),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(top: 18, bottom: 8),
                       child: Text(
-                        AppLocalizations.of(context)?.contactDetails ?? 'Contact Details',
+                        AppLocalizations.of(context)?.contactDetails ??
+                            'Contact Details',
                         style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
-                            color: Theme.of(context).textTheme.titleLarge?.color),
+                            color:
+                                Theme.of(context).textTheme.titleLarge?.color),
                       ),
                     ),
                     TextFormField(
                       controller: _emailCtrl,
-                      decoration: _inputDecoration(AppLocalizations.of(context)?.email ?? 'Email'),
+                      decoration: _inputDecoration(
+                          AppLocalizations.of(context)?.email ?? 'Email'),
                       keyboardType: TextInputType.emailAddress,
                       readOnly: true,
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return AppLocalizations.of(context)?.enterEmail ?? 'Enter email';
+                          return AppLocalizations.of(context)?.enterEmail ??
+                              'Enter email';
                         }
                         final trimmedValue = value.trim();
                         // Validate email format - should not allow anything after TLD (e.g., .com)
                         // Pattern: local@domain.tld (nothing after TLD)
-                        final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+                        final emailRegex = RegExp(
+                            r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
                         if (!emailRegex.hasMatch(trimmedValue)) {
                           return 'Please enter a valid email address';
                         }
@@ -5055,7 +5218,8 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
                           return 'Invalid domain extension';
                         }
                         // Ensure no extra characters after TLD
-                        if (trimmedValue.contains(' ') || trimmedValue.contains('\t')) {
+                        if (trimmedValue.contains(' ') ||
+                            trimmedValue.contains('\t')) {
                           return 'Email cannot contain spaces';
                         }
                         return null;
@@ -5079,16 +5243,21 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
                                   child: Text(
                                     '${c['code']}',
                                     style: TextStyle(
-                                      color: Theme.of(context).textTheme.bodyMedium?.color,
+                                      color: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.color,
                                     ),
                                   ),
                                 );
                               }).toList();
                             },
                             items: _dialCodes
-                                .map((c) => DropdownMenuItem<Map<String, String>>(
+                                .map((c) =>
+                                    DropdownMenuItem<Map<String, String>>(
                                       value: c,
-                                      child: Text('${c['code']} - ${c['name']}'),
+                                      child:
+                                          Text('${c['code']} - ${c['name']}'),
                                     ))
                                 .toList(),
                             onChanged: (value) {
@@ -5102,7 +5271,9 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
                         Expanded(
                           child: TextFormField(
                             controller: _phoneCtrl,
-                            decoration: _inputDecoration(AppLocalizations.of(context)?.phoneNumber ?? 'Phone Number'),
+                            decoration: _inputDecoration(
+                                AppLocalizations.of(context)?.phoneNumber ??
+                                    'Phone Number'),
                             keyboardType: TextInputType.phone,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
@@ -5133,7 +5304,8 @@ class _ProfilePageState extends State<ProfilePage> with LocalizedWidgetMixin {
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
-                        child: Text(AppLocalizations.of(context)?.saveChanges ?? 'Save Changes'),
+                        child: Text(AppLocalizations.of(context)?.saveChanges ??
+                            'Save Changes'),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -5156,7 +5328,7 @@ class AboutPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         // Matching the light blue color from the image
-        backgroundColor: Color(0xFF7E57C2), 
+        backgroundColor: Color(0xFF7E57C2),
         title: const Text('About Us', style: TextStyle(color: Colors.white)),
         iconTheme: const IconThemeData(color: Colors.white), // Back arrow color
       ),
@@ -5168,7 +5340,10 @@ class AboutPage extends StatelessWidget {
             // --- Welcome / Headline Section ---
             const Text(
               'Our Commitment to Mental Wellness',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.blueGrey),
+              style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.blueGrey),
             ),
             const SizedBox(height: 8.0),
             const Text(
@@ -5182,8 +5357,8 @@ class AboutPage extends StatelessWidget {
             _buildInfoCard(
               icon: Icons.lightbulb_outline,
               title: 'Our Vision',
-              content: 'To bring mental peace and support through technology and empathy.' 
-                  ,
+              content:
+                  'To bring mental peace and support through technology and empathy.',
               iconColor: Colors.amber,
             ),
 
@@ -5191,17 +5366,17 @@ class AboutPage extends StatelessWidget {
             _buildInfoCard(
               icon: Icons.science_outlined,
               title: 'Our Approach',
-              content: 'AI + professional counselling synergy for continuous wellbeing.' 
-                  ,
+              content:
+                  'AI + professional counselling synergy for continuous wellbeing.',
               iconColor: Colors.green,
             ),
-            
+
             // --- Team Section ---
             _buildInfoCard(
               icon: Icons.groups_outlined,
               title: 'Our Team',
-              content: 'Certified psychologists, clinical advisors, and wellness coaches.' 
-                  ,
+              content:
+                  'Certified psychologists, clinical advisors, and wellness coaches.',
               iconColor: Colors.redAccent,
             ),
 
@@ -5209,8 +5384,7 @@ class AboutPage extends StatelessWidget {
             _buildInfoCard(
               icon: Icons.security_outlined,
               title: 'Ethics',
-              content: 'Confidentiality, safety, and no forced disclosure.' 
-                  ,
+              content: 'Confidentiality, safety, and no forced disclosure.',
               iconColor: Colors.indigo,
             ),
 
@@ -5228,7 +5402,7 @@ class AboutPage extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.email, color: Colors.blue),
               title: const Text('Email'),
-              subtitle: const Text('support@example.com'), 
+              subtitle: const Text('support@example.com'),
               onTap: () {
                 // TODO: Implement logic to open email app (e.g., using url_launcher package)
               },
@@ -5326,7 +5500,6 @@ class TermsPage extends StatelessWidget {
               'access to professional resources. By using this app, you agree to the '
               'terms outlined below.',
             ),
-
             _SectionTitle('Medical Disclaimer'),
             _BodyText(
               'Soul Support does not provide medical advice, diagnosis, or treatment. '
@@ -5334,46 +5507,39 @@ class TermsPage extends StatelessWidget {
               'seek professional medical or mental health advice when needed. '
               'In case of emergency, contact local emergency services immediately.',
             ),
-
             _SectionTitle('User Eligibility'),
             _BodyText(
               'You must be at least 13 years old to use Soul Support. If you are under '
               '18, parental or guardian consent is required.',
             ),
-
             _SectionTitle('User Responsibilities'),
             _BodyText(
               'You agree to use Soul Support respectfully and responsibly. You must not '
               'post harmful, abusive, illegal, or misleading content or misuse the '
               'platform in any way.',
             ),
-
             _SectionTitle('Privacy & Data'),
             _BodyText(
               'Your privacy is important to us. Personal data is handled securely and '
               'in accordance with our Privacy Policy. We do not sell your personal data '
               'to third parties.',
             ),
-
             _SectionTitle('Crisis Support'),
             _BodyText(
               'Soul Support is not an emergency service. If you are experiencing severe '
               'distress, suicidal thoughts, or immediate danger, please contact local '
               'emergency services or a mental health helpline immediately.',
             ),
-
             _SectionTitle('Limitation of Liability'),
             _BodyText(
               'Soul Support is not responsible for decisions made based on the app’s '
               'content. Use of the platform is at your own risk.',
             ),
-
             _SectionTitle('Changes to Terms'),
             _BodyText(
               'We may update these Terms & Conditions at any time. Continued use of the '
               'app indicates acceptance of the updated terms.',
             ),
-
             SizedBox(height: 20),
           ],
         ),
@@ -5381,6 +5547,7 @@ class TermsPage extends StatelessWidget {
     );
   }
 }
+
 class _BodyText extends StatelessWidget {
   final String text;
   const _BodyText(this.text);
@@ -5415,14 +5582,11 @@ class _SectionTitle extends StatelessWidget {
           color: Color(0xFF1A1B41),
         ),
       ),
-
     );
   }
 }
 
-
 class PrivacyPage extends StatelessWidget {
- 
   const PrivacyPage({super.key});
 
   @override
@@ -5434,83 +5598,73 @@ class PrivacyPage extends StatelessWidget {
         backgroundColor: Color(0xFF7E57C2),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-       body: SingleChildScrollView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
             _TitleText('Effective Date'),
-            _BodyText('This Privacy Policy is effective from the date you start using the Soul Support application.'),
-
+            _BodyText(
+                'This Privacy Policy is effective from the date you start using the Soul Support application.'),
             SizedBox(height: 16),
             _TitleText('1. Introduction'),
             _BodyText(
               'Soul Support values your privacy and is committed to protecting your personal and mental wellness information. '
               'This policy explains how your data is collected, used, stored, and protected while using our services.',
             ),
-
             SizedBox(height: 16),
             _TitleText('2. Information We Collect'),
             _BodyText(
               'We may collect personal details such as name, email, age, and optional profile information. '
               'We also collect wellness-related data like mood check-ins, journal entries, session usage, and app interactions.',
             ),
-
             SizedBox(height: 16),
             _TitleText('3. How We Use Your Data'),
             _BodyText(
               'Your data is used to provide personalized wellness support, track emotional trends, '
               'improve app functionality, and connect you with professional support when needed.',
             ),
-
             SizedBox(height: 16),
             _TitleText('4. Data Security'),
             _BodyText(
               'All data is securely stored using encryption and access controls. '
               'Only authorized personnel can access sensitive information.',
             ),
-
             SizedBox(height: 16),
             _TitleText('5. Data Sharing'),
             _BodyText(
               'Soul Support does not sell or rent your personal data. '
               'Information may only be shared when legally required or to ensure user safety.',
             ),
-
             SizedBox(height: 16),
             _TitleText('6. Emergency Disclosure'),
             _BodyText(
               'If there is a serious risk to your safety or others, limited information may be shared with emergency services '
               'to provide immediate help.',
             ),
-
             SizedBox(height: 16),
             _TitleText('7. Your Rights'),
             _BodyText(
               'You can update your profile, request data deletion, or contact us regarding any privacy concerns at any time.',
             ),
-
             SizedBox(height: 16),
             _TitleText('8. Children’s Privacy'),
             _BodyText(
               'Soul Support is not intended for children under the age of 13. '
               'We do not knowingly collect data from children.',
             ),
-
             SizedBox(height: 16),
             _TitleText('9. Policy Updates'),
             _BodyText(
               'This Privacy Policy may be updated periodically. '
               'Any changes will be reflected inside the application.',
             ),
-
             SizedBox(height: 16),
             _TitleText('10. Contact Us'),
             _BodyText(
               'If you have any questions or concerns regarding privacy, please contact us at:\n'
               'support@soulsupport.app',
             ),
-
             SizedBox(height: 24),
             Center(
               child: Text(
@@ -5529,6 +5683,7 @@ class PrivacyPage extends StatelessWidget {
     );
   }
 }
+
 class _TitleText extends StatelessWidget {
   final String text;
   const _TitleText(this.text);

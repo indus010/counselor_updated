@@ -1,3 +1,5 @@
+import 'package:common/utils/time_utils.dart';
+
 class ClientIntake {
   // 1. User ID
   final String userId;
@@ -125,28 +127,28 @@ class ClientIntake {
       goals: List<String>.from(json['goals'] ?? []),
       totalChatSessions: json['totalChatSessions'] ?? 0,
       lastChatDate: json['lastChatDate'] != null
-          ? DateTime.parse(json['lastChatDate'])
+          ? parseServerToIst(json['lastChatDate'] as String?)
           : null,
       previousChats: json['previousChats'] != null
           ? (json['previousChats'] as List)
-                .map((e) => ChatMessage.fromJson(e))
-                .toList()
+              .map((e) => ChatMessage.fromJson(e))
+              .toList()
           : [],
       totalCallSessions: json['totalCallSessions'] ?? 0,
       lastCallDate: json['lastCallDate'] != null
-          ? DateTime.parse(json['lastCallDate'])
+          ? parseServerToIst(json['lastCallDate'] as String?)
           : null,
       previousCalls: json['previousCalls'] != null
           ? (json['previousCalls'] as List)
-                .map((e) => CallRecord.fromJson(e))
-                .toList()
+              .map((e) => CallRecord.fromJson(e))
+              .toList()
           : [],
       profession: json['profession'],
       employmentStatus: json['employmentStatus'],
       feedbackHistory: json['feedbackHistory'] != null
           ? (json['feedbackHistory'] as List)
-                .map((e) => SessionFeedback.fromJson(e))
-                .toList()
+              .map((e) => SessionFeedback.fromJson(e))
+              .toList()
           : null,
       averageRating: _parseDouble(json['averageRating']),
       hasPendingFeedback: json['hasPendingFeedback'] ?? false,
@@ -158,7 +160,7 @@ class ClientIntake {
       totalMinutes: json['totalMinutes'] ?? 0,
       sessionCount: json['sessionCount'] ?? 0,
       lastSessionDate: json['lastSessionDate'] != null
-          ? DateTime.parse(json['lastSessionDate'])
+          ? parseServerToIst(json['lastSessionDate'] as String?)
           : null,
       lastSessionType: json['lastSessionType'],
       clientInsights: json['clientInsights'] != null
@@ -166,8 +168,8 @@ class ClientIntake {
           : null,
       progressReports: json['progressReports'] != null
           ? (json['progressReports'] as List)
-                .map((e) => ProgressReport.fromJson(e))
-                .toList()
+              .map((e) => ProgressReport.fromJson(e))
+              .toList()
           : [],
       isReturningClient: json['isReturningClient'] ?? false,
       emergencyContact: EmergencyContact.fromJson(json['emergencyContact']),
@@ -180,8 +182,10 @@ class ClientIntake {
       profilePhoto: json['profilePhoto'],
       email: json['email'],
       phone: json['phone'],
-      createdAt: DateTime.parse(json['createdAt']),
-      updatedAt: DateTime.parse(json['updatedAt']),
+      createdAt: parseServerToIst(json['createdAt'] as String?) ??
+          DateTime.parse(json['createdAt']),
+      updatedAt: parseServerToIst(json['updatedAt'] as String?) ??
+          DateTime.parse(json['updatedAt']),
     );
   }
 }
@@ -214,7 +218,8 @@ class SessionFeedback {
   factory SessionFeedback.fromJson(Map<String, dynamic> json) {
     return SessionFeedback(
       sessionId: json['sessionId'],
-      sessionDate: DateTime.parse(json['sessionDate']),
+      sessionDate: parseServerToIst(json['sessionDate'] as String?) ??
+          DateTime.parse(json['sessionDate']),
       rating: json['rating'],
       comment: json['comment'],
       sessionType: json['sessionType'],

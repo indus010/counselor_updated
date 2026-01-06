@@ -14,10 +14,10 @@ final appLogger = AppLogger('COUNSELLOR_APP');
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   appLogger.info('=== COUNSELLOR APP STARTING ===');
   appLogger.debug('Initializing Counsellor App...');
-  
+
   // Initialize Firebase (skip on web due to compatibility issues)
   try {
     if (!kIsWeb) {
@@ -29,15 +29,26 @@ void main() async {
   } catch (e) {
     appLogger.warning('Firebase initialization failed: $e');
   }
-  
+
   // Initialize notifications for counsellor app
   try {
+    // Initialize without passing the callback to keep compatibility with the
+    // web stub (which accepts the parameter but doesn't expose a field).
     await NotificationService().initialize(appType: 'counsellor');
+    // Set the callback dynamically. The IO implementation exposes an
+    // `onNotificationTap` field; set it through `dynamic` to avoid compile
+    // errors on web where the stub may not declare it as a public field.
+    try {
+      (NotificationService() as dynamic).onNotificationTap =
+          (Map<String, dynamic> data) {};
+    } catch (_) {
+      // Ignore if the stub does not support setting the field.
+    }
     appLogger.info('Notification service initialized');
   } catch (e) {
     appLogger.warning('Notification service initialization failed: $e');
   }
-  
+
   // Auto-detect backend port on startup
   try {
     final detectedUrl = await ApiClient.detectBackendPort();
@@ -114,12 +125,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
         }
         return;
       }
-      
+
       // Check if user is logged in and is a counselor
       final profile = await _api.getCounsellorProfile().timeout(
-        const Duration(seconds: 5),
-        onTimeout: () => throw TimeoutException('Auth check timed out'),
-      );
+            const Duration(seconds: 5),
+            onTimeout: () => throw TimeoutException('Auth check timed out'),
+          );
       if (mounted) {
         setState(() {
           // Profile is a Map, so check if it's not empty
@@ -145,8 +156,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
         body: Center(child: CircularProgressIndicator()),
       );
     }
-    return _isAuthenticated 
-        ? const CounselorDashboard() 
-        : const LoginScreen();
+    return _isAuthenticated ? const CounselorDashboard() : const LoginScreen();
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:common/api/api_client.dart';
+import 'package:common/utils/time_utils.dart';
 
 class InsightsReportsPage extends StatefulWidget {
   const InsightsReportsPage({super.key});
@@ -31,7 +32,7 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
     try {
       final prescriptions = await _api.getUserPrescriptions();
       final clinicalNotes = await _api.getUserClinicalNotes();
-      
+
       if (!mounted) return;
       setState(() {
         _prescriptions = prescriptions;
@@ -50,7 +51,8 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
   String _formatDate(String? dateStr) {
     if (dateStr == null || dateStr.isEmpty) return '—';
     try {
-      final date = DateTime.parse(dateStr);
+      final date = parseServerToIst(dateStr);
+      if (date == null) return dateStr;
       return DateFormat('dd MMM yyyy, hh:mm a').format(date);
     } catch (e) {
       return dateStr;
@@ -73,7 +75,8 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.error_outline, size: 64, color: Colors.red.shade300),
+                      Icon(Icons.error_outline,
+                          size: 64, color: Colors.red.shade300),
                       const SizedBox(height: 16),
                       Text(
                         _error!,
@@ -117,7 +120,8 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.medical_services, size: 40, color: const Color(0xFF234A7D)),
+                Icon(Icons.medical_services,
+                    size: 40, color: const Color(0xFF234A7D)),
                 const SizedBox(width: 12),
                 const Text(
                   'Clinical Notes',
@@ -142,9 +146,11 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
                 final title = note['title'] as String? ?? '';
                 final suggestions = note['suggestions'] as String? ?? '';
                 final dietCare = note['diet_care'] as String? ?? '';
-                final activityExercise = note['activity_exercise'] as String? ?? '';
+                final activityExercise =
+                    note['activity_exercise'] as String? ?? '';
                 final createdAt = note['created_at'] as String?;
-                final doctorName = note['doctor_username'] as String? ?? 'Doctor';
+                final doctorName =
+                    note['doctor_username'] as String? ?? 'Doctor';
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 16),
@@ -195,15 +201,18 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
                       ],
                       if (suggestions.isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        _buildNoteSection('Suggestions', suggestions, Icons.lightbulb_outline, Colors.amber),
+                        _buildNoteSection('Suggestions', suggestions,
+                            Icons.lightbulb_outline, Colors.amber),
                       ],
                       if (dietCare.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        _buildNoteSection('Diet Care', dietCare, Icons.restaurant_outlined, Colors.green),
+                        _buildNoteSection('Diet Care', dietCare,
+                            Icons.restaurant_outlined, Colors.green),
                       ],
                       if (activityExercise.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        _buildNoteSection('Activity/Exercise', activityExercise, Icons.fitness_center_outlined, Colors.orange),
+                        _buildNoteSection('Activity/Exercise', activityExercise,
+                            Icons.fitness_center_outlined, Colors.orange),
                       ],
                     ],
                   ),
@@ -227,7 +236,8 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.medication, size: 40, color: const Color(0xFF234A7D)),
+                Icon(Icons.medication,
+                    size: 40, color: const Color(0xFF234A7D)),
                 const SizedBox(width: 12),
                 const Text(
                   'Medical Prescriptions',
@@ -253,9 +263,11 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
                 final frequency = presc['frequency'] as String? ?? '';
                 final duration = presc['duration'] as String? ?? '';
                 final instructions = presc['instructions'] as String? ?? '';
-                final prescriptionType = presc['prescription_type'] as String? ?? 'new';
+                final prescriptionType =
+                    presc['prescription_type'] as String? ?? 'new';
                 final createdAt = presc['created_at'] as String?;
-                final doctorName = presc['doctor_username'] as String? ?? 'Doctor';
+                final doctorName =
+                    presc['doctor_username'] as String? ?? 'Doctor';
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 16),
@@ -272,7 +284,9 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
                         children: [
                           Expanded(
                             child: Text(
-                              medication.isNotEmpty ? medication : 'Prescription',
+                              medication.isNotEmpty
+                                  ? medication
+                                  : 'Prescription',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
@@ -280,13 +294,18 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
                               color: const Color(0xFF234A7D).withOpacity(0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              prescriptionType == 'new' ? 'New' : prescriptionType == 'refill' ? 'Refill' : 'Historical',
+                              prescriptionType == 'new'
+                                  ? 'New'
+                                  : prescriptionType == 'refill'
+                                      ? 'Refill'
+                                      : 'Historical',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -305,7 +324,9 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
                           fontStyle: FontStyle.italic,
                         ),
                       ),
-                      if (strength.isNotEmpty || frequency.isNotEmpty || duration.isNotEmpty) ...[
+                      if (strength.isNotEmpty ||
+                          frequency.isNotEmpty ||
+                          duration.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         if (strength.isNotEmpty)
                           _buildPrescriptionDetail('Strength', strength),
@@ -352,7 +373,8 @@ class _InsightsReportsPageState extends State<InsightsReportsPage> {
     );
   }
 
-  Widget _buildNoteSection(String title, String content, IconData icon, MaterialColor color) {
+  Widget _buildNoteSection(
+      String title, String content, IconData icon, MaterialColor color) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(

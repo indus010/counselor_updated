@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:common/utils/time_utils.dart';
 
 class PrescriptionHistoryPage extends StatelessWidget {
   final String patient;
   final List<Map<String, dynamic>> history;
 
-  const PrescriptionHistoryPage({super.key, required this.patient, required this.history});
+  const PrescriptionHistoryPage({
+    super.key,
+    required this.patient,
+    required this.history,
+  });
 
   String _formatDate(String? dateStr) {
     if (dateStr == null || dateStr.isEmpty) return '—';
     try {
-      final date = DateTime.parse(dateStr);
+      final date = parseServerToIst(dateStr);
+      if (date == null) return '—';
       return '${date.day}/${date.month}/${date.year}';
     } catch (e) {
-      return dateStr;
+      return dateStr ?? '—';
     }
   }
 
@@ -28,7 +34,11 @@ class PrescriptionHistoryPage extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.medication_outlined, size: 64, color: Colors.grey.shade400),
+                  Icon(
+                    Icons.medication_outlined,
+                    size: 64,
+                    color: Colors.grey.shade400,
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     'No prescription history',
@@ -55,7 +65,7 @@ class PrescriptionHistoryPage extends StatelessWidget {
                 final instructions = h['instructions'] as String? ?? '';
                 final requestedOn = h['requestedOn'] as String? ?? '';
                 final type = h['type'] as String? ?? 'Prescription';
-                
+
                 return Card(
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -70,7 +80,10 @@ class PrescriptionHistoryPage extends StatelessWidget {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.blue.shade50,
                                 borderRadius: BorderRadius.circular(6),
@@ -100,7 +113,11 @@ class PrescriptionHistoryPage extends StatelessWidget {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.medication, size: 20, color: Colors.blue.shade700),
+                              Icon(
+                                Icons.medication,
+                                size: 20,
+                                color: Colors.blue.shade700,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -179,12 +196,7 @@ class PrescriptionHistoryPage extends StatelessWidget {
             ),
           ),
         ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(fontSize: 13),
-          ),
-        ),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
       ],
     );
   }

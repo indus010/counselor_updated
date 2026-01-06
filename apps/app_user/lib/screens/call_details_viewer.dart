@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:common/api/api_client.dart';
+import 'package:common/utils/time_utils.dart';
 import '../widgets/localized_widget_mixin.dart';
 
 class CallDetailsViewer extends StatefulWidget {
@@ -19,7 +20,8 @@ class CallDetailsViewer extends StatefulWidget {
   State<CallDetailsViewer> createState() => _CallDetailsViewerState();
 }
 
-class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWidgetMixin {
+class _CallDetailsViewerState extends State<CallDetailsViewer>
+    with LocalizedWidgetMixin {
   final ApiClient _api = ApiClient();
   bool _loading = true;
   String? _error;
@@ -49,14 +51,14 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
         ...(historyResponse['active_calls'] as List<dynamic>? ?? []),
         ...(historyResponse['history'] as List<dynamic>? ?? []),
       ];
-      
+
       final call = allCalls.firstWhere(
         (c) => (c as Map<String, dynamic>)['id'] == widget.callId,
         orElse: () => <String, dynamic>{},
       );
-      
+
       if (!mounted) return;
-      
+
       if (call.isEmpty) {
         setState(() {
           _error = 'Call not found';
@@ -64,7 +66,7 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
         });
         return;
       }
-      
+
       setState(() {
         _callData = call as Map<String, dynamic>;
         _loading = false;
@@ -87,10 +89,11 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
   String _formatDateTime(String? dateTimeStr) {
     if (dateTimeStr == null || dateTimeStr.isEmpty) return 'N/A';
     try {
-      final dateTime = DateTime.parse(dateTimeStr);
+      final dateTime = parseServerToIst(dateTimeStr);
+      if (dateTime == null) return 'N/A';
       return DateFormat('MMM d, yyyy • h:mm a').format(dateTime);
     } catch (e) {
-      return dateTimeStr;
+      return 'N/A';
     }
   }
 
@@ -99,7 +102,7 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
     final hours = seconds ~/ 3600;
     final minutes = (seconds % 3600) ~/ 60;
     final secs = seconds % 60;
-    
+
     if (hours > 0) {
       return '${hours}h ${minutes}m ${secs}s';
     } else if (minutes > 0) {
@@ -186,7 +189,8 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, size: 48, color: Colors.grey),
+                      const Icon(Icons.error_outline,
+                          size: 48, color: Colors.grey),
                       const SizedBox(height: 16),
                       Text(
                         _error!,
@@ -237,18 +241,23 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
                                     children: [
                                       CircleAvatar(
                                         radius: 30,
-                                        backgroundColor: _getStatusColor(_callData!['status'] as String?)
+                                        backgroundColor: _getStatusColor(
+                                                _callData!['status'] as String?)
                                             .withOpacity(0.1),
                                         child: Icon(
-                                          _getCallTypeIcon(_callData!['call_type'] as String?),
-                                          color: _getStatusColor(_callData!['status'] as String?),
+                                          _getCallTypeIcon(
+                                              _callData!['call_type']
+                                                  as String?),
+                                          color: _getStatusColor(
+                                              _callData!['status'] as String?),
                                           size: 28,
                                         ),
                                       ),
                                       const SizedBox(width: 16),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               _callData!['call_type'] == 'video'
@@ -260,39 +269,45 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
                                                 color: colorScheme.onSurface,
                                               ),
                                             ),
-                                        const SizedBox(height: 4),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: _getStatusColor(
-                                                    _callData!['status'] as String?)
-                                                .withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: Text(
-                                            _getStatusText(_callData!['status'] as String?),
-                                            style: TextStyle(
-                                              color: _getStatusColor(
-                                                  _callData!['status'] as String?),
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 12,
+                                            const SizedBox(height: 4),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 12,
+                                                vertical: 4,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: _getStatusColor(
+                                                        _callData!['status']
+                                                            as String?)
+                                                    .withOpacity(0.1),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: Text(
+                                                _getStatusText(
+                                                    _callData!['status']
+                                                        as String?),
+                                                style: TextStyle(
+                                                  color: _getStatusColor(
+                                                      _callData!['status']
+                                                          as String?),
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
                                             ),
-                                          ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                                ),
+                              );
+                            },
+                          ),
                           const SizedBox(height: 16),
-                          
+
                           // Duration Card
                           if (_callData!['duration_seconds'] != null &&
                               (_callData!['duration_seconds'] as int) > 0)
@@ -317,19 +332,22 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
                                         ),
                                         const SizedBox(width: 12),
                                         Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               'Duration',
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                color: colorScheme.onSurface.withOpacity(0.6),
+                                                color: colorScheme.onSurface
+                                                    .withOpacity(0.6),
                                               ),
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
                                               _formatDuration(
-                                                  _callData!['duration_seconds'] as int?),
+                                                  _callData!['duration_seconds']
+                                                      as int?),
                                               style: TextStyle(
                                                 fontSize: 18,
                                                 fontWeight: FontWeight.bold,
@@ -347,7 +365,7 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
                           if (_callData!['duration_seconds'] != null &&
                               (_callData!['duration_seconds'] as int) > 0)
                             const SizedBox(height: 16),
-                          
+
                           // Timestamps
                           Card(
                             color: Colors.white,
@@ -371,14 +389,16 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
                                   const SizedBox(height: 16),
                                   _buildInfoRow(
                                     'Created',
-                                    _formatDateTime(_callData!['created_at'] as String?),
+                                    _formatDateTime(
+                                        _callData!['created_at'] as String?),
                                     Icons.add_circle_outline,
                                   ),
                                   if (_callData!['started_at'] != null) ...[
                                     const SizedBox(height: 12),
                                     _buildInfoRow(
                                       'Started',
-                                      _formatDateTime(_callData!['started_at'] as String?),
+                                      _formatDateTime(
+                                          _callData!['started_at'] as String?),
                                       Icons.play_circle_outline,
                                     ),
                                   ],
@@ -386,7 +406,8 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
                                     const SizedBox(height: 12),
                                     _buildInfoRow(
                                       'Ended',
-                                      _formatDateTime(_callData!['ended_at'] as String?),
+                                      _formatDateTime(
+                                          _callData!['ended_at'] as String?),
                                       Icons.stop_circle,
                                     ),
                                   ],
@@ -394,7 +415,7 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
                               ),
                             ),
                           ),
-                          
+
                           // Notes
                           if (_callData!['notes'] != null &&
                               (_callData!['notes'] as String).isNotEmpty) ...[
@@ -480,4 +501,3 @@ class _CallDetailsViewerState extends State<CallDetailsViewer> with LocalizedWid
     );
   }
 }
-

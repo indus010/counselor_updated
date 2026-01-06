@@ -3,6 +3,37 @@ from django.contrib.auth.models import User
 from django.utils import timezone
 from rest_framework import serializers
 
+
+class ISTDateTimeField(serializers.DateTimeField):
+    """
+    Serializer field that represents datetimes in the project local timezone (Asia/Kolkata).
+    - to_representation: converts the stored value to localtime before formatting.
+    - to_internal_value: accepts ISO strings and converts naive datetimes to UTC for storage.
+    NOTE: This helper is available for serializers to use where an explicit IST representation
+    is required. It does not automatically replace all DateTimeField usages; use it on fields
+    that must be sent to clients as IST-localized ISO strings.
+    """
+    def to_representation(self, value):
+        if value is None:
+            return None
+        try:
+            # Convert to project local time (settings.TIME_ZONE) before formatting
+            local = timezone.localtime(value)
+            return super().to_representation(local)
+        except Exception:
+            return super().to_representation(value)
+
+    def to_internal_value(self, value):
+        # Parse using parent behavior, then ensure stored in UTC
+        dt = super().to_internal_value(value)
+        if dt is None:
+            return None
+        if timezone.is_naive(dt):
+            # Assume incoming naive datetimes are in project local timezone, make aware then convert to UTC
+            aware = timezone.make_aware(dt, timezone.get_default_timezone())
+            return aware.astimezone(timezone.utc)
+        return dt.astimezone(timezone.utc)
+
 from .models import (
     Affirmation,
     Assessment,

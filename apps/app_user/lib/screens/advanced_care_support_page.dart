@@ -239,7 +239,11 @@ class _DoctorsFollowUpWidgetState extends State<DoctorsFollowUpWidget> {
 
       if (userId == null) return setState(() => _loading = false);
 
-      final list = await _api.getFollowUps(patientId: userId);
+      // Use the user-facing endpoint which returns follow-ups for the
+      // authenticated patient. This avoids relying on the doctor-scoped
+      // endpoint and ensures the patient sees follow-ups after the doctor
+      // creates them (requires the user to be authenticated).
+      final list = await _api.getMyFollowUps();
 
       // Filter for upcoming or active follow-ups (within last 60 mins -> upcoming)
       // Logic: show if scheduled_time > now - 1 hour (so we can still join if late)

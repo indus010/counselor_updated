@@ -4,9 +4,7 @@ import 'package:common/api/api_client.dart';
 import 'package:common/widgets/widgets.dart';
 import 'login_screen.dart';
 import '../services/language_service.dart';
-import '../services/theme_service.dart';
 import '../l10n/app_localizations.dart';
-import '../widgets/localized_widget_mixin.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -15,15 +13,15 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
+class _SettingsPageState extends State<SettingsPage> {
   final ApiClient _api = ApiClient();
   final LanguageService _languageService = LanguageService.instance;
-  final ThemeService _themeService = ThemeService.instance;
 
   bool _loading = true;
   bool _updating = false;
   String? _error;
   UserSettings? _settings;
+  Map<String, dynamic>? _profileData;
 
   @override
   void initState() {
@@ -32,13 +30,13 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
     // Sync language service with settings when loaded
     _languageService.addListener(_onLanguageChanged);
   }
-  
+
   @override
   void dispose() {
     _languageService.removeListener(_onLanguageChanged);
     super.dispose();
   }
-  
+
   void _onLanguageChanged() {
     // Language changed, rebuild to show new locale
     if (mounted) {
@@ -53,20 +51,17 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
     });
     try {
       final data = await _api.fetchUserSettings();
+      final profile = await _api.getProfile();
       if (!mounted) return;
-      
+
       // Sync language service with backend settings
       if (data.language.isNotEmpty) {
         await _languageService.setLanguage(data.language);
       }
-      
-      // Sync theme service with backend settings
-      if (_themeService.isDarkMode != data.prefersDarkMode) {
-        await _themeService.setDarkMode(data.prefersDarkMode);
-      }
-      
+
       setState(() {
         _settings = data;
+        _profileData = profile;
         _loading = false;
       });
     } catch (error) {
@@ -102,17 +97,12 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
         language: updated.language,
       );
       if (!mounted) return;
-      
+
       // Update app language if language was changed
       if (language != null && language != previous.language) {
         await _languageService.setLanguage(language);
       }
-      
-      // Update theme if dark mode was changed
-      if (prefersDarkMode != null && prefersDarkMode != previous.prefersDarkMode) {
-        await _themeService.setDarkMode(prefersDarkMode);
-      }
-      
+
       setState(() {
         _settings = result;
         _updating = false;
@@ -124,7 +114,11 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
         _updating = false;
       });
       final l10n = AppLocalizations.of(context);
-      showErrorSnackBar(context, l10n != null ? '${l10n.translate("update_failed")}: $error' : 'Update failed: $error');
+      showErrorSnackBar(
+          context,
+          l10n != null
+              ? '${l10n.translate("update_failed")}: $error'
+              : 'Update failed: $error');
     }
   }
 
@@ -132,30 +126,24 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
     final l10n = AppLocalizations.of(context);
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final colorScheme = theme.colorScheme;
-        return AlertDialog(
-          title: Text(
-            l10n?.logout ?? 'Logout',
-            style: TextStyle(color: colorScheme.onSurface),
+      builder: (context) => AlertDialog(
+        title: Text(l10n?.logout ?? 'Logout',
+            style: const TextStyle(color: Colors.black87)),
+        content: Text(
+          l10n?.logoutConfirmation ?? 'Are you sure you want to logout?',
+          style: const TextStyle(color: Colors.black87),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n?.cancel ?? 'Cancel'),
           ),
-          content: Text(
-            l10n?.logoutConfirmation ?? 'Are you sure you want to logout?',
-            style: TextStyle(color: colorScheme.onSurface),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n?.logout ?? 'Logout'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n?.cancel ?? 'Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l10n?.logout ?? 'Logout'),
-            ),
-          ],
-        );
-      },
+        ],
+      ),
     );
 
     if (confirm != true) return;
@@ -175,38 +163,90 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
       return;
     }
     final theme = Theme.of(context);
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      builder: (_) => Container(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        padding: const EdgeInsets.all(20),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Account details',
-                style: theme.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
+      builder: (_) => AlertDialog(
+        // Changed to AlertDialog
+        backgroundColor: Colors.white, // Ensure white background for the dialog
+        contentPadding: const EdgeInsets.all(20),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.zero, // 👈 rectangle shape
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Account details',
+              style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold, color: Colors.black87),
+            ),
+            const SizedBox(height: 12),
+            _AccountDetailRow(
+                label: 'Name', value: settings.fullName ?? 'Not set'),
+            // Show email fetched from profile if available
+            _AccountDetailRow(
+              label: 'Email',
+              value: _profileData != null
+                  ? (_profileData!['email'] as String?) ?? 'Not set'
+                  : 'Not set',
+            ),
+            _AccountDetailRow(
+                label: 'Nickname', value: settings.nickname ?? 'Not set'),
+            _AccountDetailRow(
+                label: 'Phone', value: settings.phone ?? 'Not set'),
+            _AccountDetailRow(
+              label: 'Age',
+              value: settings.age != null ? settings.age.toString() : 'Not set',
+            ),
+            _AccountDetailRow(
+                label: 'Gender', value: settings.gender ?? 'Not set'),
+            const SizedBox(height: 12),
+            Text(
+              'To update these details, visit the profile section on the dashboard.',
+              style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<String?> _showLanguageDialog(String current) {
+    final languages = LanguageService.supportedLanguages;
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+
+    return showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: Colors.white,
+        contentPadding: const EdgeInsets.all(20),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.zero,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n?.language ?? 'Language',
+              style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold, color: Colors.black87),
+            ),
+            const SizedBox(height: 12),
+            ...languages.map(
+              (lang) => ListTile(
+                title:
+                    Text(lang, style: const TextStyle(color: Colors.black87)),
+                trailing: current == lang
+                    ? const Icon(Icons.check, color: Colors.teal)
+                    : null,
+                onTap: () => Navigator.pop(context, lang),
+                contentPadding: EdgeInsets.zero,
               ),
-              const SizedBox(height: 12),
-              _AccountDetailRow(label: 'Name', value: settings.fullName ?? 'Not set'),
-              _AccountDetailRow(label: 'Email', value: settings.email ?? 'Not set'),
-              _AccountDetailRow(label: 'Nickname', value: settings.nickname ?? 'Not set'),
-              _AccountDetailRow(label: 'Phone', value: settings.phone ?? 'Not set'),
-              _AccountDetailRow(
-                label: 'Age',
-                value: settings.age != null ? settings.age.toString() : 'Not set',
-              ),
-              _AccountDetailRow(label: 'Gender', value: settings.gender ?? 'Not set'),
-              const SizedBox(height: 12),
-              Text(
-                'To update these details, visit the profile section on the dashboard.',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -224,7 +264,10 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
 
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Settings')),
+        appBar: AppBar(
+            title:
+                const Text('Settings', style: TextStyle(color: Colors.white)),
+            backgroundColor: Color(0xFF7E57C2)),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
@@ -253,24 +296,23 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n?.settings ?? 'Settings'),
+        title: Text(l10n?.settings ?? 'Settings',
+            style: const TextStyle(color: Colors.white)),
         backgroundColor: primary,
         actions: [
           if (_updating)
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
+            const Padding(
+              padding: EdgeInsets.only(right: 16),
               child: SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Theme.of(context).colorScheme.onPrimary,
-                ),
+                    strokeWidth: 2, color: Colors.white),
               ),
             ),
         ],
       ),
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: const Color(0xFFFDFBFF),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -280,13 +322,14 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
               leading: Icon(Icons.person_outline, color: primary),
               title: Text(
                 l10n?.account ?? 'Account',
-                style: TextStyle(color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                    color: Colors.black87, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 l10n?.manageAccountDetails ?? 'Manage your account details',
-                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color),
+                style: const TextStyle(color: Colors.black54),
               ),
-              trailing: Icon(Icons.chevron_right, color: Theme.of(context).textTheme.bodySmall?.color),
+              trailing: const Icon(Icons.chevron_right, color: Colors.black54),
               onTap: _openAccountBottomSheet,
             ),
           ),
@@ -294,35 +337,32 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
           _SettingsCard(
             child: SwitchListTile(
               value: settings.notificationsEnabled,
-              activeThumbColor: primary,
+              activeColor: primary,
               title: Text(
                 l10n?.notifications ?? 'Notifications',
-                style: TextStyle(color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                    color: Colors.black87, fontWeight: FontWeight.w600),
               ),
-              subtitle: Text(l10n?.receiveUpdates ?? 'Receive updates and reminders',
-                  style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color)),
-              onChanged: (value) => _updateSettings(notificationsEnabled: value),
+              subtitle: Text(
+                  l10n?.receiveUpdates ?? 'Receive updates and reminders',
+                  style: const TextStyle(color: Colors.black54)),
+              onChanged: (value) =>
+                  _updateSettings(notificationsEnabled: value),
             ),
           ),
           const SizedBox(height: 12),
           _SettingsCard(
             child: SwitchListTile(
               value: settings.prefersDarkMode,
-              activeThumbColor: primary,
-              activeTrackColor: primary.withOpacity(0.5),
-              inactiveThumbColor: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.grey[200]
-                  : Colors.grey[300],
-              inactiveTrackColor: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.grey[600]
-                  : Colors.grey[400],
+              activeColor: primary,
               title: Text(
                 l10n?.useDarkMode ?? 'Use dark mode',
-                style: TextStyle(color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                    color: Colors.black87, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 l10n?.reduceEyeStrain ?? 'Reduce eye strain and save battery',
-                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color),
+                style: const TextStyle(color: Colors.black54),
               ),
               onChanged: (value) => _updateSettings(prefersDarkMode: value),
             ),
@@ -333,15 +373,14 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
               leading: Icon(Icons.language, color: primary),
               title: Text(
                 l10n?.language ?? 'Language',
-                style: TextStyle(color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                    color: Colors.black87, fontWeight: FontWeight.w600),
               ),
-              subtitle: Text(settings.language, style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color)),
-              trailing: Icon(Icons.chevron_right, color: Theme.of(context).textTheme.bodySmall?.color),
+              subtitle: Text(settings.language,
+                  style: const TextStyle(color: Colors.black54)),
+              trailing: const Icon(Icons.chevron_right, color: Colors.black54),
               onTap: () async {
-                final selection = await showModalBottomSheet<String>(
-                  context: context,
-                  builder: (context) => _LanguageSelector(current: settings.language),
-                );
+                final selection = await _showLanguageDialog(settings.language);
                 if (selection != null && selection != settings.language) {
                   _updateSettings(language: selection);
                 }
@@ -354,11 +393,13 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
               leading: Icon(Icons.lock_outline, color: primary),
               title: Text(
                 l10n?.privacySecurity ?? 'Privacy & Security',
-                style: TextStyle(color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                    color: Colors.black87, fontWeight: FontWeight.w600),
               ),
-              subtitle: Text(l10n?.managePermissions ?? 'Manage permissions and data',
-                  style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color)),
-              trailing: Icon(Icons.chevron_right, color: Theme.of(context).textTheme.bodySmall?.color),
+              subtitle: Text(
+                  l10n?.managePermissions ?? 'Manage permissions and data',
+                  style: const TextStyle(color: Colors.black54)),
+              trailing: const Icon(Icons.chevron_right, color: Colors.black54),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -377,11 +418,12 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
               leading: Icon(Icons.info_outline, color: primary),
               title: Text(
                 l10n?.about ?? 'About',
-                style: TextStyle(color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                    color: Colors.black87, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(l10n?.appVersion ?? 'App version and legal info',
-                  style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color)),
-              trailing: Icon(Icons.chevron_right, color: Theme.of(context).textTheme.bodySmall?.color),
+                  style: const TextStyle(color: Colors.black54)),
+              trailing: const Icon(Icons.chevron_right, color: Colors.black54),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -400,9 +442,10 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
               leading: Icon(Icons.rule, color: primary),
               title: Text(
                 l10n?.termsConditions ?? 'Terms & Conditions',
-                style: TextStyle(color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                    color: Colors.black87, fontWeight: FontWeight.w600),
               ),
-              trailing: Icon(Icons.chevron_right, color: Theme.of(context).textTheme.bodySmall?.color),
+              trailing: const Icon(Icons.chevron_right, color: Colors.black54),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -421,9 +464,10 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
               leading: Icon(Icons.support_agent, color: primary),
               title: Text(
                 l10n?.contactFeedback ?? 'Contact & Feedback',
-                style: TextStyle(color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                    color: Colors.black87, fontWeight: FontWeight.w600),
               ),
-              trailing: Icon(Icons.chevron_right, color: Theme.of(context).textTheme.bodySmall?.color),
+              trailing: const Icon(Icons.chevron_right, color: Colors.black54),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -442,14 +486,14 @@ class _SettingsPageState extends State<SettingsPage> with LocalizedWidgetMixin {
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               onPressed: _logout,
               child: Text(
                 l10n?.logout ?? 'Logout',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onPrimary,
+                style: const TextStyle(
+                  color: Colors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
@@ -471,7 +515,7 @@ class _SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Theme.of(context).cardColor,
+      color: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       elevation: 1,
       child: child,
@@ -488,15 +532,18 @@ class _LanguageSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final languages = LanguageService.supportedLanguages;
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: Colors.white,
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: languages
             .map(
               (lang) => ListTile(
-                title: Text(lang, style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color)),
-                trailing: current == lang ? const Icon(Icons.check, color: Colors.teal) : null,
+                title:
+                    Text(lang, style: const TextStyle(color: Colors.black87)),
+                trailing: current == lang
+                    ? const Icon(Icons.check, color: Colors.teal)
+                    : null,
                 onTap: () => Navigator.pop(context, lang),
               ),
             )
@@ -522,9 +569,9 @@ class _AccountDetailRow extends StatelessWidget {
             flex: 2,
             child: Text(
               label,
-                style: TextStyle(
+              style: const TextStyle(
                 fontWeight: FontWeight.w600,
-                  color: Theme.of(context).textTheme.bodySmall?.color,
+                color: Colors.black54,
               ),
             ),
           ),
@@ -532,7 +579,7 @@ class _AccountDetailRow extends StatelessWidget {
             flex: 3,
             child: Text(
               value,
-              style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color),
+              style: const TextStyle(color: Colors.black87),
             ),
           ),
         ],
@@ -564,4 +611,3 @@ class _InfoPage extends StatelessWidget {
     );
   }
 }
-

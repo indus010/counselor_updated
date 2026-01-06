@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:common/api/api_client.dart';
+import 'package:common/utils/time_utils.dart';
 import 'package:common/widgets/widgets.dart';
 
 class BookDoctorAppointmentPage extends StatefulWidget {
@@ -16,8 +17,7 @@ class BookDoctorAppointmentPage extends StatefulWidget {
       _BookDoctorAppointmentPageState();
 }
 
-class _BookDoctorAppointmentPageState
-    extends State<BookDoctorAppointmentPage> {
+class _BookDoctorAppointmentPageState extends State<BookDoctorAppointmentPage> {
   final ApiClient _api = ApiClient();
   final TextEditingController _notesCtrl = TextEditingController();
   final TextEditingController _titleCtrl =
@@ -33,7 +33,8 @@ class _BookDoctorAppointmentPageState
   void initState() {
     super.initState();
     final recommended = DateTime.now().add(const Duration(hours: 1));
-    _selectedDate = DateTime(recommended.year, recommended.month, recommended.day);
+    _selectedDate =
+        DateTime(recommended.year, recommended.month, recommended.day);
     // Load slots for initial selected date
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_selectedDate != null) _loadSlotsForDate(_selectedDate!);
@@ -84,11 +85,12 @@ class _BookDoctorAppointmentPageState
     });
 
     try {
-        final startDate = '${date.year.toString().padLeft(4, "0")}-'
+      final startDate = '${date.year.toString().padLeft(4, "0")}-'
           '${date.month.toString().padLeft(2, "0")}-'
           '${date.day.toString().padLeft(2, "0")}';
 
-      final slots = await _api.getDoctorTimeSlots(doctorId: doctorId, startDate: startDate, endDate: startDate);
+      final slots = await _api.getDoctorTimeSlots(
+          doctorId: doctorId, startDate: startDate, endDate: startDate);
       if (mounted) {
         setState(() {
           // Create a modifiable copy of the list to allow removeWhere operations
@@ -104,7 +106,6 @@ class _BookDoctorAppointmentPageState
     }
   }
 
-
   Future<void> _bookAppointment() async {
     final slotId = _selectedSlotId;
     if (slotId == null) {
@@ -113,7 +114,8 @@ class _BookDoctorAppointmentPageState
     }
 
     // Find the selected slot details
-    final slotIndex = _availableSlots.indexWhere((s) => (s['id'] as int?) == slotId);
+    final slotIndex =
+        _availableSlots.indexWhere((s) => (s['id'] as int?) == slotId);
     if (slotIndex == -1) {
       showErrorSnackBar(context, 'Selected slot is no longer available.');
       return;
@@ -151,29 +153,31 @@ class _BookDoctorAppointmentPageState
 
     setState(() => _saving = true);
     try {
-        // Get doctor's id and name for the session
-          final doctorId = widget.doctor['user'] as int?;
-          final doctorName = (widget.doctor['full_name'] as String?)?.trim() ??
+      // Get doctor's id and name for the session
+      final doctorId = widget.doctor['user'] as int?;
+      final doctorName = (widget.doctor['full_name'] as String?)?.trim() ??
           (widget.doctor['username'] as String?)?.trim() ??
           'Doctor';
-          
-          // Ensure doctorName is not empty
-          if (doctorName.isEmpty) {
-            showErrorSnackBar(context, 'Doctor name is required');
-            setState(() => _saving = false);
-            return;
-          }
+
+      // Ensure doctorName is not empty
+      if (doctorName.isEmpty) {
+        showErrorSnackBar(context, 'Doctor name is required');
+        setState(() => _saving = false);
+        return;
+      }
 
       // Create session with doctor name (using counsellor_name field for compatibility)
       final session = await _api.createUpcomingSession(
         title: _titleCtrl.text.trim().isEmpty
             ? 'Doctor Consultation'
             : _titleCtrl.text.trim(),
-        sessionType: SessionType.oneOnOne, // One-on-one session for doctor consultations
+        sessionType:
+            SessionType.oneOnOne, // One-on-one session for doctor consultations
         startTime: start,
         counsellorName: doctorName, // Using this field to store doctor name
         doctorId: doctorId,
-        notes: _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null,
+        notes:
+            _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null,
       );
 
       if (!mounted) return;
@@ -185,12 +189,15 @@ class _BookDoctorAppointmentPageState
           // remove the booked slot locally so UI updates
           if (mounted) {
             setState(() {
-              _availableSlots.removeWhere((s) => (s['id'] as int?) == _selectedSlotId);
+              _availableSlots
+                  .removeWhere((s) => (s['id'] as int?) == _selectedSlotId);
             });
           }
         } catch (e) {
           // Non-fatal: notify user but continue
-          if (mounted) showErrorSnackBar(context, 'Warning: could not update doctor slot: $e');
+          if (mounted)
+            showErrorSnackBar(
+                context, 'Warning: could not update doctor slot: $e');
         }
       }
 
@@ -201,17 +208,15 @@ class _BookDoctorAppointmentPageState
       Navigator.pop(context, session);
     } catch (error) {
       if (!mounted) return;
-      
+
       // Check if error indicates slot is already booked
       final errorStr = error.toString().toLowerCase();
-      if (errorStr.contains('already booked') || 
+      if (errorStr.contains('already booked') ||
           errorStr.contains('unique') ||
           errorStr.contains('non_field_errors')) {
         // Slot is already booked - refresh available slots and show message
-        showErrorSnackBar(
-          context, 
-          'This time slot is already booked. Please select another available time.'
-        );
+        showErrorSnackBar(context,
+            'This time slot is already booked. Please select another available time.');
         // Refresh available slots to remove the booked one
         if (_selectedDate != null) {
           _loadSlotsForDate(_selectedDate!);
@@ -258,7 +263,8 @@ class _BookDoctorAppointmentPageState
     final doctorName = widget.doctor['full_name'] as String? ??
         widget.doctor['username'] as String? ??
         'Dr. Unknown';
-    final specialization = widget.doctor['specialization'] as String? ?? 'General';
+    final specialization =
+        widget.doctor['specialization'] as String? ?? 'General';
     final experience = widget.doctor['experience_years'] as int? ?? 0;
     // Handle rating - can be String or num from backend
     double rating = 0.0;
@@ -296,7 +302,8 @@ class _BookDoctorAppointmentPageState
                     children: [
                       CircleAvatar(
                         radius: 32,
-                        backgroundColor: const Color(0xFF8B5FBF).withOpacity(0.1),
+                        backgroundColor:
+                            const Color(0xFF8B5FBF).withOpacity(0.1),
                         child: Text(
                           doctorName
                               .split(' ')
@@ -342,7 +349,9 @@ class _BookDoctorAppointmentPageState
                                 children: [
                                   ...List.generate(5, (index) {
                                     return Icon(
-                                      index < rating.round() ? Icons.star : Icons.star_border,
+                                      index < rating.round()
+                                          ? Icons.star
+                                          : Icons.star_border,
                                       size: 14,
                                       color: Colors.amber,
                                     );
@@ -375,7 +384,8 @@ class _BookDoctorAppointmentPageState
               const SizedBox(height: 8),
               Text(
                 'Choose a convenient date and time for your consultation.',
-                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey.shade700),
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: Colors.grey.shade700),
               ),
               const SizedBox(height: 24),
               _FormCard(
@@ -391,16 +401,21 @@ class _BookDoctorAppointmentPageState
                   const SizedBox(height: 20),
                   _InputLabel(title: 'Date'),
                   _SelectorButton(
-                    label: _selectedDate != null ? _formatDate(_selectedDate!) : 'Select date',
+                    label: _selectedDate != null
+                        ? _formatDate(_selectedDate!)
+                        : 'Select date',
                     icon: Icons.calendar_today,
                     onPressed: _pickDate,
                   ),
                   const SizedBox(height: 12),
                   // Available slots for selected date
-                  if (_loadingSlots) const Center(child: CircularProgressIndicator()),
+                  if (_loadingSlots)
+                    const Center(child: CircularProgressIndicator()),
                   if (!_loadingSlots && _availableSlots.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text('Available slots', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    Text('Available slots',
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -408,7 +423,8 @@ class _BookDoctorAppointmentPageState
                       children: _availableSlots.map((slot) {
                         final startTime = slot['start_time'] as String? ?? '';
                         final slotId = slot['id'] as int?;
-                        final durationMinutes = slot['session_duration_minutes'] as int? ?? 30;
+                        final durationMinutes =
+                            slot['session_duration_minutes'] as int? ?? 30;
                         // parse HH:MM:SS
                         final parts = startTime.split(':');
                         int hour = 0, minute = 0;
@@ -416,7 +432,8 @@ class _BookDoctorAppointmentPageState
                           hour = int.tryParse(parts[0]) ?? 0;
                           minute = int.tryParse(parts[1]) ?? 0;
                         }
-                        final label = TimeOfDay(hour: hour, minute: minute).format(context);
+                        final label = TimeOfDay(hour: hour, minute: minute)
+                            .format(context);
                         return ChoiceChip(
                           label: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -426,18 +443,22 @@ class _BookDoctorAppointmentPageState
                                 '$durationMinutes min',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: (_selectedSlotId != null && _selectedSlotId == slotId)
+                                  color: (_selectedSlotId != null &&
+                                          _selectedSlotId == slotId)
                                       ? Colors.white.withOpacity(0.9)
                                       : Colors.grey.shade600,
                                 ),
                               ),
                             ],
                           ),
-                          selected: _selectedSlotId != null && _selectedSlotId == slotId,
+                          selected: _selectedSlotId != null &&
+                              _selectedSlotId == slotId,
                           onSelected: (sel) {
                             if (sel) {
                               setState(() {
-                                _selectedDate = DateTime.parse(slot['date']);
+                                _selectedDate =
+                                    parseServerToIst(slot['date'] as String?) ??
+                                        DateTime.parse(slot['date'].toString());
                                 _selectedSlotId = slotId;
                               });
                             } else {
@@ -453,7 +474,10 @@ class _BookDoctorAppointmentPageState
                   ],
                   if (!_loadingSlots && _availableSlots.isEmpty) ...[
                     const SizedBox(height: 8),
-                    Text('No available slots for the selected date. Please pick another date.', style: theme.textTheme.bodyMedium?.copyWith(color: Colors.redAccent)),
+                    Text(
+                        'No available slots for the selected date. Please pick another date.',
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: Colors.redAccent)),
                     const SizedBox(height: 12),
                   ],
                   const SizedBox(height: 20),
@@ -472,7 +496,8 @@ class _BookDoctorAppointmentPageState
                     maxLines: 4,
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
-                      hintText: 'Any specific concerns or information for the doctor',
+                      hintText:
+                          'Any specific concerns or information for the doctor',
                     ),
                   ),
                 ],
@@ -500,7 +525,8 @@ class _BookDoctorAppointmentPageState
                         )
                       : const Text(
                           'Book Appointment',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w600),
                         ),
                 ),
               ),

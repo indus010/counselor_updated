@@ -6,8 +6,12 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:common/utils/time_utils.dart';
 import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
+
+// --- Time utilities: parse server datetimes into IST (UTC+5:30)
+DateTime? _parseServerToIst(String? iso) => parseServerToIst(iso);
 
 class ApiClientException implements Exception {
   ApiClientException(this.message);
@@ -133,7 +137,7 @@ class AssessmentResult {
       totalScore: (json['total_score'] as num?)?.toDouble(),
       resultCategory: (json['result_category'] as String?)?.trim() ?? 'normal',
       recommendations: (json['recommendations'] as String?)?.trim() ?? '',
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+      createdAt: _parseServerToIst(json['created_at'] as String? ?? ''),
     );
   }
 
@@ -192,8 +196,8 @@ class AffirmationItem {
       category: (json['category'] as String?)?.trim(),
       isActive: json['is_active'] as bool? ?? true,
       order: json['order'] as int? ?? 0,
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
-      updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
+      createdAt: _parseServerToIst(json['created_at'] as String? ?? ''),
+      updatedAt: _parseServerToIst(json['updated_at'] as String? ?? ''),
     );
   }
 
@@ -232,8 +236,8 @@ class BreathingSession {
       inhaleCount: json['inhale_count'] as int? ?? 0,
       exhaleCount: json['exhale_count'] as int? ?? 0,
       totalDurationSeconds: json['total_duration_seconds'] as int? ?? 0,
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
-      updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
+      createdAt: _parseServerToIst(json['created_at'] as String? ?? ''),
+      updatedAt: _parseServerToIst(json['updated_at'] as String? ?? ''),
     );
   }
 
@@ -269,7 +273,7 @@ class WellnessJournalEntry {
       mood: (json['mood'] as String?)?.trim() ?? '',
       entryType: (json['entry_type'] as String?)?.trim() ?? '',
       formattedDate: (json['formatted_date'] as String?)?.trim() ?? '',
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+      createdAt: _parseServerToIst(json['created_at'] as String? ?? ''),
     );
   }
 
@@ -320,11 +324,11 @@ class MyJournalEntry {
       username: (json['username'] as String?)?.trim() ?? '',
       entry: (json['entry'] as String?)?.trim() ?? '',
       emoji: (json['emoji'] as String?)?.trim() ?? '',
-      date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+      date: _parseServerToIst(json['date'] as String? ?? '') ?? DateTime.now(),
       writeSomething: (json['write_something'] as String?)?.trim() ?? '',
       formattedDate: (json['formatted_date'] as String?)?.trim() ?? '',
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
-      updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
+      createdAt: _parseServerToIst(json['created_at'] as String? ?? ''),
+      updatedAt: _parseServerToIst(json['updated_at'] as String? ?? ''),
     );
   }
 
@@ -476,8 +480,8 @@ class UpcomingSessionItem {
       title: (json['title'] as String?)?.trim() ?? '',
       sessionType:
           SessionTypeX.fromApi(json['session_type'] as String? ?? 'one_on_one'),
-      startTime: DateTime.tryParse(json['start_time'] as String? ?? '') ??
-          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      startTime: _parseServerToIst(json['start_time'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
       counsellorName: (json['counsellor_name'] as String?)?.trim() ?? '',
       notes: (json['notes'] as String?)?.trim() ?? '',
       isConfirmed: json['is_confirmed'] as bool? ?? true,
@@ -682,7 +686,7 @@ class AnalyticsMoodPoint {
 
   factory AnalyticsMoodPoint.fromJson(Map<String, dynamic> json) {
     return AnalyticsMoodPoint(
-      date: DateTime.tryParse(json['date'] as String? ?? ''),
+      date: _parseServerToIst(json['date'] as String? ?? ''),
       average: (json['average'] as num?)?.toDouble() ?? 0,
       count: json['count'] as int? ?? 0,
     );
@@ -1253,8 +1257,24 @@ class ApiClient {
 
   // Common ports to try for auto-detection - expanded range to cover more scenarios
   static const List<int> _commonPorts = [
-    8000, 8001, 8002, 8003, 8080, 8081, 8082, 9000, 9001, 9002, 
-    3000, 3001, 5000, 5001, 7000, 7001, 8888, 9999
+    8000,
+    8001,
+    8002,
+    8003,
+    8080,
+    8081,
+    8082,
+    9000,
+    9001,
+    9002,
+    3000,
+    3001,
+    5000,
+    5001,
+    7000,
+    7001,
+    8888,
+    9999
   ];
 
   static String get base {
@@ -1275,7 +1295,9 @@ class ApiClient {
   /// Auto-detect backend port by trying common ports
   static Future<String> detectBackendPort({bool forceDetection = false}) async {
     // Priority 1: dart-define (highest priority, but verify it works)
-    if (_dartDefineBaseUrl != null && _dartDefineBaseUrl!.isNotEmpty && !forceDetection) {
+    if (_dartDefineBaseUrl != null &&
+        _dartDefineBaseUrl!.isNotEmpty &&
+        !forceDetection) {
       // Verify the dart-define URL actually works before using it
       try {
         final healthUrl = '$_dartDefineBaseUrl/health/';
@@ -1290,7 +1312,8 @@ class ApiClient {
           }
           return _dartDefineBaseUrl!;
         } else {
-          print('[API] ⚠️ Dart-define URL returned status ${response.statusCode}, trying auto-detection...');
+          print(
+              '[API] ⚠️ Dart-define URL returned status ${response.statusCode}, trying auto-detection...');
         }
       } catch (e) {
         print('[API] ⚠️ Dart-define URL failed: $e, trying auto-detection...');
@@ -1319,7 +1342,8 @@ class ApiClient {
           // For web, try localhost first (most compatible), then 127.0.0.1
           hosts.add('localhost');
           hosts.add('127.0.0.1');
-          print('[API] 🔍 Web platform detected - trying localhost and 127.0.0.1');
+          print(
+              '[API] 🔍 Web platform detected - trying localhost and 127.0.0.1');
           print('[API] 🔍 Will try ports: ${_commonPorts.join(", ")}');
         } else if (defaultTargetPlatform == TargetPlatform.android) {
           hosts.add('127.0.0.1');
@@ -1345,21 +1369,22 @@ class ApiClient {
               print('[API] 🔍 Trying: $healthUrl');
               final healthResponse = await http
                   .get(
-                    Uri.parse(healthUrl),
-                  )
+                Uri.parse(healthUrl),
+              )
                   .timeout(
-                    const Duration(seconds: 3), // Increased timeout for web
-                    onTimeout: () {
-                      print('[API] ⏱️ Timeout connecting to $healthUrl');
-                      throw TimeoutException('Connection timeout');
-                    },
-                  );
+                const Duration(seconds: 3), // Increased timeout for web
+                onTimeout: () {
+                  print('[API] ⏱️ Timeout connecting to $healthUrl');
+                  throw TimeoutException('Connection timeout');
+                },
+              );
 
               if (healthResponse.statusCode == 200) {
                 print('[API] ✅ Found backend via health endpoint at: $baseUrl');
                 return baseUrl;
               } else {
-                print('[API] ⚠️ Health endpoint returned status ${healthResponse.statusCode} for $baseUrl');
+                print(
+                    '[API] ⚠️ Health endpoint returned status ${healthResponse.statusCode} for $baseUrl');
               }
             } catch (e) {
               // Health endpoint failed, try alternative endpoints
@@ -1503,10 +1528,11 @@ class ApiClient {
     } catch (e) {
       // Health check failed
     }
-    
+
     // If health check failed and auto-retry is enabled, try to detect a new port
     if (autoRetry) {
-      print('[API] 🔄 Health check failed, attempting to auto-detect backend...');
+      print(
+          '[API] 🔄 Health check failed, attempting to auto-detect backend...');
       try {
         await detectBackendPort(forceDetection: true);
         // Retry health check with newly detected URL
@@ -1519,7 +1545,7 @@ class ApiClient {
         print('[API] ⚠️ Auto-detection also failed: $e');
       }
     }
-    
+
     return false;
   }
 
@@ -1629,13 +1655,15 @@ class ApiClient {
 
       // For 400 errors, show the actual validation error
       if (response.statusCode == 400) {
-        final errorMsg = _errorFromResponse(response, fallback: 'Invalid email address');
+        final errorMsg =
+            _errorFromResponse(response, fallback: 'Invalid email address');
         return (false, errorMsg);
       }
 
       return (
         false,
-        _errorFromResponse(response, fallback: 'Failed to send OTP. Status: ${response.statusCode}')
+        _errorFromResponse(response,
+            fallback: 'Failed to send OTP. Status: ${response.statusCode}')
       );
     } on TimeoutException {
       return (
@@ -1796,16 +1824,16 @@ class ApiClient {
       final response = await _sendAuthorized(
         (access) => http
             .post(
-              Uri.parse('$base/auth/register-counsellor/'),
-              headers: _headers(access, {'Content-Type': 'application/json'}),
-              body: jsonEncode(payload),
-            )
+          Uri.parse('$base/auth/register-counsellor/'),
+          headers: _headers(access, {'Content-Type': 'application/json'}),
+          body: jsonEncode(payload),
+        )
             .timeout(
-              const Duration(seconds: 30),
-              onTimeout: () {
-                throw TimeoutException('Request timed out after 30 seconds');
-              },
-            ),
+          const Duration(seconds: 30),
+          onTimeout: () {
+            throw TimeoutException('Request timed out after 30 seconds');
+          },
+        ),
       );
 
       if (response.statusCode == 201) {
@@ -1822,12 +1850,19 @@ class ApiClient {
         'Request timed out. Please check your connection and try again.'
       );
     } on SocketException {
-      return (false, 'Network error. Please check your internet connection and ensure the backend server is running on port 8000.');
+      return (
+        false,
+        'Network error. Please check your internet connection and ensure the backend server is running on port 8000.'
+      );
     } catch (e) {
       // Provide more helpful error message
       final errorMsg = e.toString();
-      if (errorMsg.contains('Failed to fetch') || errorMsg.contains('ClientException')) {
-        return (false, 'Cannot connect to backend server. The app tried to auto-detect the backend on multiple ports but failed. Please ensure:\n1. Backend is running (app will auto-detect the port)\n2. CORS is enabled on the backend\n3. No firewall is blocking the connection');
+      if (errorMsg.contains('Failed to fetch') ||
+          errorMsg.contains('ClientException')) {
+        return (
+          false,
+          'Cannot connect to backend server. The app tried to auto-detect the backend on multiple ports but failed. Please ensure:\n1. Backend is running (app will auto-detect the port)\n2. CORS is enabled on the backend\n3. No firewall is blocking the connection'
+        );
       }
       return (false, 'Registration failed: ${e.toString()}');
     }
@@ -1878,16 +1913,16 @@ class ApiClient {
       final response = await _sendAuthorized(
         (access) => http
             .post(
-              Uri.parse('$base/auth/register-doctor/'),
-              headers: _headers(access, {'Content-Type': 'application/json'}),
-              body: jsonEncode(payload),
-            )
+          Uri.parse('$base/auth/register-doctor/'),
+          headers: _headers(access, {'Content-Type': 'application/json'}),
+          body: jsonEncode(payload),
+        )
             .timeout(
-              const Duration(seconds: 30),
-              onTimeout: () {
-                throw TimeoutException('Request timed out after 30 seconds');
-              },
-            ),
+          const Duration(seconds: 30),
+          onTimeout: () {
+            throw TimeoutException('Request timed out after 30 seconds');
+          },
+        ),
       );
 
       if (response.statusCode == 201) {
@@ -1904,12 +1939,19 @@ class ApiClient {
         'Request timed out. Please check your connection and try again.'
       );
     } on SocketException {
-      return (false, 'Network error. Please check your internet connection and ensure the backend server is running on port 8000.');
+      return (
+        false,
+        'Network error. Please check your internet connection and ensure the backend server is running on port 8000.'
+      );
     } catch (e) {
       // Provide more helpful error message
       final errorMsg = e.toString();
-      if (errorMsg.contains('Failed to fetch') || errorMsg.contains('ClientException')) {
-        return (false, 'Cannot connect to backend server. The app tried to auto-detect the backend on multiple ports but failed. Please ensure:\n1. Backend is running (app will auto-detect the port)\n2. CORS is enabled on the backend\n3. No firewall is blocking the connection');
+      if (errorMsg.contains('Failed to fetch') ||
+          errorMsg.contains('ClientException')) {
+        return (
+          false,
+          'Cannot connect to backend server. The app tried to auto-detect the backend on multiple ports but failed. Please ensure:\n1. Backend is running (app will auto-detect the port)\n2. CORS is enabled on the backend\n3. No firewall is blocking the connection'
+        );
       }
       return (false, 'Registration failed: ${e.toString()}');
     }
@@ -2091,12 +2133,19 @@ class ApiClient {
         'Request timed out. Please check your connection and try again.'
       );
     } on SocketException {
-      return (false, 'Network error. Please check your internet connection and ensure the backend server is running on port 8000.');
+      return (
+        false,
+        'Network error. Please check your internet connection and ensure the backend server is running on port 8000.'
+      );
     } catch (e) {
       // Provide more helpful error message
       final errorMsg = e.toString();
-      if (errorMsg.contains('Failed to fetch') || errorMsg.contains('ClientException')) {
-        return (false, 'Cannot connect to backend server. The app tried to auto-detect the backend on multiple ports but failed. Please ensure:\n1. Backend is running (app will auto-detect the port)\n2. CORS is enabled on the backend\n3. No firewall is blocking the connection');
+      if (errorMsg.contains('Failed to fetch') ||
+          errorMsg.contains('ClientException')) {
+        return (
+          false,
+          'Cannot connect to backend server. The app tried to auto-detect the backend on multiple ports but failed. Please ensure:\n1. Backend is running (app will auto-detect the port)\n2. CORS is enabled on the backend\n3. No firewall is blocking the connection'
+        );
       }
       return (false, 'Failed to connect: ${e.toString()}');
     }
@@ -2163,7 +2212,7 @@ class ApiClient {
         return await makeRequest(access);
       } catch (e) {
         // If it's a network error, re-throw it so it can be caught by the calling method
-        if (e is SocketException || 
+        if (e is SocketException ||
             e is TimeoutException ||
             e.toString().contains('Failed to fetch') ||
             e.toString().contains('ClientException')) {
@@ -2247,19 +2296,19 @@ class ApiClient {
     String? photoFileName, // Required for web when using bytes
   }) async {
     await _ensurePortDetected();
-    
+
     Future<http.Response> attempt() async {
       final access = await _accessToken;
       if (access == null) {
         return http.Response('', 401);
       }
-      
+
       final uri = Uri.parse('$base/profile/');
       final request = http.MultipartRequest('PUT', uri);
-      
+
       // Add authorization header
       request.headers['Authorization'] = 'Bearer $access';
-      
+
       // Add text fields
       if (fullName != null) {
         request.fields['full_name'] = fullName;
@@ -2276,7 +2325,7 @@ class ApiClient {
       if (gender != null) {
         request.fields['gender'] = gender;
       }
-      
+
       // Add photo file
       if (photoFile != null || photoBytes != null) {
         if (kIsWeb) {
@@ -2294,7 +2343,8 @@ class ApiClient {
             try {
               // XFile has readAsBytes method
               final bytes = await (photoFile as dynamic).readAsBytes();
-              final fileName = (photoFile as dynamic).name ?? 'profile_photo.jpg';
+              final fileName =
+                  (photoFile as dynamic).name ?? 'profile_photo.jpg';
               final multipartFile = http.MultipartFile.fromBytes(
                 'profile_photo',
                 bytes,
@@ -2318,21 +2368,21 @@ class ApiClient {
           }
         }
       }
-      
+
       // Send request
       final streamedResponse = await request.send();
       return await http.Response.fromStream(streamedResponse);
     }
-    
+
     var response = await attempt();
     if (response.statusCode == 401 && await _refreshTokenIfNeeded()) {
       response = await attempt();
     }
-    
+
     if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
     }
-    
+
     throw ApiClientException(
       'Unable to update profile: ${_extractErrorMessage(response)}',
     );
@@ -2951,7 +3001,8 @@ class ApiClient {
     );
   }
 
-  Future<Map<String, dynamic>> createSupportGroup(Map<String, dynamic> data) async {
+  Future<Map<String, dynamic>> createSupportGroup(
+      Map<String, dynamic> data) async {
     final response = await _sendAuthorized(
       (access) => http.post(
         Uri.parse('$base/admin/support-groups/'),
@@ -2970,7 +3021,8 @@ class ApiClient {
     );
   }
 
-  Future<Map<String, dynamic>> updateSupportGroup(int groupId, Map<String, dynamic> data) async {
+  Future<Map<String, dynamic>> updateSupportGroup(
+      int groupId, Map<String, dynamic> data) async {
     final response = await _sendAuthorized(
       (access) => http.patch(
         Uri.parse('$base/admin/support-groups/$groupId/'),
@@ -3591,12 +3643,14 @@ class ApiClient {
           title.contains('mood') ||
           title.contains('wellness')) {
         selectedAssessment = assessment;
-        print('[Assessment] Selected matching assessment: ${assessment['title']} (ID: ${assessment['id']})');
+        print(
+            '[Assessment] Selected matching assessment: ${assessment['title']} (ID: ${assessment['id']})');
         break;
       }
     }
     selectedAssessment ??= assessments.first;
-    print('[Assessment] Using assessment: ${selectedAssessment['title']} (ID: ${selectedAssessment['id']})');
+    print(
+        '[Assessment] Using assessment: ${selectedAssessment['title']} (ID: ${selectedAssessment['id']})');
 
     final assessmentId = selectedAssessment['id'] as int;
 
@@ -3612,9 +3666,10 @@ class ApiClient {
     final questions = (assessmentDetails['questions'] as List<dynamic>?) ?? [];
     if (questions.isEmpty) {
       print('[Assessment] ⚠️ Assessment has no questions in database');
-      throw ApiClientException('Assessment has no questions. Please add questions to the assessment in the database.');
+      throw ApiClientException(
+          'Assessment has no questions. Please add questions to the assessment in the database.');
     }
-    
+
     print('[Assessment] Found ${questions.length} question(s) in assessment');
 
     // Map frontend answers to question IDs
@@ -3678,7 +3733,8 @@ class ApiClient {
 
     if (answersMap.isEmpty) {
       // Log details for debugging
-      print('[Assessment] ❌ Failed to map answers. Questions found: ${questions.length}');
+      print(
+          '[Assessment] ❌ Failed to map answers. Questions found: ${questions.length}');
       print('[Assessment] Expected questions: $expectedQuestions');
       print('[Assessment] Frontend answers: $frontendAnswers');
       for (var q in questions) {
@@ -3706,8 +3762,10 @@ class ApiClient {
 
     if (response.statusCode == 201 || response.statusCode == 200) {
       final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-      print('[Assessment] ✅ Successfully saved to AssessmentResult table in database!');
-      print('[Assessment] Result ID: ${decoded['id']}, Category: ${decoded['result_category']}');
+      print(
+          '[Assessment] ✅ Successfully saved to AssessmentResult table in database!');
+      print(
+          '[Assessment] Result ID: ${decoded['id']}, Category: ${decoded['result_category']}');
       print('[Assessment] Total Score: ${decoded['total_score']}');
       return AssessmentResult.fromJson(decoded);
     }
@@ -3717,13 +3775,15 @@ class ApiClient {
     }
 
     if (response.statusCode == 404) {
-      throw ApiClientException('Assessment not found. Please ensure the assessment exists in the database.');
+      throw ApiClientException(
+          'Assessment not found. Please ensure the assessment exists in the database.');
     }
 
     if (response.statusCode == 400) {
       final errorBody = _extractErrorMessage(response);
       print('[Assessment] ❌ Bad request: $errorBody');
-      throw ApiClientException('Invalid request: $errorBody. Please check your answers match the assessment questions.');
+      throw ApiClientException(
+          'Invalid request: $errorBody. Please check your answers match the assessment questions.');
     }
 
     // Log error response for debugging
@@ -3959,6 +4019,7 @@ class ApiClient {
       'Unable to update counsellor profile: ${_extractErrorMessage(response)}',
     );
   }
+
   /// Update doctor profile (admin only)
   /// Returns the updated doctor object on success
   Future<Map<String, dynamic>> updateDoctorProfile({
@@ -3997,7 +4058,8 @@ class ApiClient {
         'Unable to update doctor profile: ${_extractErrorMessage(response)}',
       );
     } catch (e) {
-      throw ApiClientException('Unable to update doctor profile: ${e.toString()}');
+      throw ApiClientException(
+          'Unable to update doctor profile: ${e.toString()}');
     }
   }
 
@@ -4007,7 +4069,8 @@ class ApiClient {
       params['patient_id'] = patientId.toString();
     }
 
-    final uri = Uri.parse('$base/doctor/follow-ups/').replace(queryParameters: params);
+    final uri =
+        Uri.parse('$base/doctor/follow-ups/').replace(queryParameters: params);
 
     final response = await _sendAuthorized(
       (access) => http.get(
@@ -4021,13 +4084,43 @@ class ApiClient {
       if (body is List) {
         return body.whereType<Map<String, dynamic>>().toList();
       } else if (body is Map && body.containsKey('results')) {
-        return (body['results'] as List).whereType<Map<String, dynamic>>().toList();
+        return (body['results'] as List)
+            .whereType<Map<String, dynamic>>()
+            .toList();
       }
       return [];
     }
 
     throw ApiClientException(
       'Unable to load follow-ups: ${_extractErrorMessage(response)}',
+    );
+  }
+
+  /// Get follow-ups for the currently authenticated patient (user-facing endpoint)
+  Future<List<Map<String, dynamic>>> getMyFollowUps() async {
+    final uri = Uri.parse('$base/user/follow-ups/');
+
+    final response = await _sendAuthorized(
+      (access) => http.get(
+        uri,
+        headers: _headers(access),
+      ),
+    );
+
+    if (response.statusCode == 200) {
+      final body = jsonDecode(response.body);
+      if (body is List) {
+        return body.whereType<Map<String, dynamic>>().toList();
+      } else if (body is Map && body.containsKey('results')) {
+        return (body['results'] as List)
+            .whereType<Map<String, dynamic>>()
+            .toList();
+      }
+      return [];
+    }
+
+    throw ApiClientException(
+      'Unable to load my follow-ups: ${_extractErrorMessage(response)}',
     );
   }
 
@@ -4118,16 +4211,16 @@ class ApiClient {
       final response = await _sendAuthorized(
         (access) => http
             .post(
-              Uri.parse('$base/chats/'),
-              headers: _headers(access, {'Content-Type': 'application/json'}),
-              body: jsonEncode(payload),
-            )
+          Uri.parse('$base/chats/'),
+          headers: _headers(access, {'Content-Type': 'application/json'}),
+          body: jsonEncode(payload),
+        )
             .timeout(
-              const Duration(seconds: 30),
-              onTimeout: () {
-                throw TimeoutException('Request timed out after 30 seconds');
-              },
-            ),
+          const Duration(seconds: 30),
+          onTimeout: () {
+            throw TimeoutException('Request timed out after 30 seconds');
+          },
+        ),
       );
 
       if (response.statusCode == 201) {
@@ -4151,23 +4244,26 @@ class ApiClient {
       );
     } catch (e) {
       final errorMsg = e.toString();
-      if (errorMsg.contains('Failed to fetch') || 
+      if (errorMsg.contains('Failed to fetch') ||
           errorMsg.contains('ClientException') ||
           errorMsg.contains('NetworkError')) {
         // Provide platform-specific guidance
         String platformHint = '';
         try {
           if (kIsWeb) {
-            platformHint = '\n\nNote: Running on Web. Check browser console for CORS errors.';
+            platformHint =
+                '\n\nNote: Running on Web. Check browser console for CORS errors.';
           } else if (defaultTargetPlatform == TargetPlatform.android) {
-            platformHint = '\n\nNote: Running on Android. The app will automatically detect the backend port. If using emulator, backend should be accessible at http://10.0.2.2:<port>.';
+            platformHint =
+                '\n\nNote: Running on Android. The app will automatically detect the backend port. If using emulator, backend should be accessible at http://10.0.2.2:<port>.';
           } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-            platformHint = '\n\nNote: Running on iOS. The app will automatically detect the backend port. For simulator, backend should be accessible at http://127.0.0.1:<port>.';
+            platformHint =
+                '\n\nNote: Running on iOS. The app will automatically detect the backend port. For simulator, backend should be accessible at http://127.0.0.1:<port>.';
           }
         } catch (_) {
           // Platform check failed, skip hint
         }
-        
+
         throw ApiClientException(
           'Cannot connect to backend server. The app tried to auto-detect the backend on multiple ports but failed. Please ensure:\n'
           '1. Backend is running (app will auto-detect the port)\n'
@@ -4413,7 +4509,7 @@ class ApiClient {
 
     // Log for debugging
     print('[API] Creating call: type=$callType, base=$base');
-    
+
     // Verify we have an access token
     final access = await _accessToken;
     if (access == null) {
@@ -4422,7 +4518,7 @@ class ApiClient {
       );
     }
     print('[API] Access token available, proceeding with call creation');
-    
+
     try {
       final response = await _sendAuthorized(
         (access) async {
@@ -4430,30 +4526,30 @@ class ApiClient {
             print('[API] ⚠️ No access token available for call creation');
             throw ApiClientException('Not authenticated. Please log in.');
           }
-          
+
           final url = Uri.parse('$base/calls/create/');
-          final headers = _headers(access, {'Content-Type': 'application/json'});
+          final headers =
+              _headers(access, {'Content-Type': 'application/json'});
           final body = jsonEncode(payload);
-          
+
           print('[API] Making POST request to: $url');
           print('[API] Headers: ${headers.keys.join(", ")}');
           print('[API] Payload: $payload');
-          
+
           try {
-            final response = await http
-                .post(url, headers: headers, body: body)
-                .timeout(
-                  const Duration(seconds: 30),
-                  onTimeout: () {
-                    throw TimeoutException('Request timed out after 30 seconds');
-                  },
-                );
-            
+            final response =
+                await http.post(url, headers: headers, body: body).timeout(
+              const Duration(seconds: 30),
+              onTimeout: () {
+                throw TimeoutException('Request timed out after 30 seconds');
+              },
+            );
+
             print('[API] Response status: ${response.statusCode}');
             if (response.statusCode != 201) {
               print('[API] Response body: ${response.body}');
             }
-            
+
             return response;
           } catch (e) {
             print('[API] HTTP request failed: $e');
@@ -4485,25 +4581,28 @@ class ApiClient {
       // Log detailed error for debugging
       print('[API] ❌ Error creating call: $e');
       print('[API] Stack trace: $stackTrace');
-      
+
       final errorMsg = e.toString();
-      if (errorMsg.contains('Failed to fetch') || 
+      if (errorMsg.contains('Failed to fetch') ||
           errorMsg.contains('ClientException') ||
           errorMsg.contains('NetworkError')) {
         // Provide platform-specific guidance
         String platformHint = '';
         try {
           if (kIsWeb) {
-            platformHint = '\n\nNote: Running on Web. Check browser console (F12) for detailed CORS or network errors.';
+            platformHint =
+                '\n\nNote: Running on Web. Check browser console (F12) for detailed CORS or network errors.';
           } else if (defaultTargetPlatform == TargetPlatform.android) {
-            platformHint = '\n\nNote: Running on Android. The app will automatically detect the backend port. If using emulator, backend should be accessible at http://10.0.2.2:<port>.';
+            platformHint =
+                '\n\nNote: Running on Android. The app will automatically detect the backend port. If using emulator, backend should be accessible at http://10.0.2.2:<port>.';
           } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-            platformHint = '\n\nNote: Running on iOS. The app will automatically detect the backend port. For simulator, backend should be accessible at http://127.0.0.1:<port>.';
+            platformHint =
+                '\n\nNote: Running on iOS. The app will automatically detect the backend port. For simulator, backend should be accessible at http://127.0.0.1:<port>.';
           }
         } catch (_) {
           // Platform check failed, skip hint
         }
-        
+
         throw ApiClientException(
           'Cannot connect to backend server. The app tried to auto-detect the backend on multiple ports but failed. Please ensure:\n'
           '1. Backend is running (app will auto-detect the port)\n'
@@ -4951,7 +5050,8 @@ class ApiClient {
     String? dayOfWeek,
     bool? isAvailable,
   }) async {
-    return getCounsellorTimeSlots(dayOfWeek: dayOfWeek, isAvailable: isAvailable);
+    return getCounsellorTimeSlots(
+        dayOfWeek: dayOfWeek, isAvailable: isAvailable);
   }
 
   /// Get all time slots for current counsellor
@@ -4962,10 +5062,11 @@ class ApiClient {
     bool? isAvailable,
   }) async {
     await _ensurePortDetected();
-    
+
     final queryParams = <String, String>{};
     if (dayOfWeek != null) queryParams['day_of_week'] = dayOfWeek;
-    if (isAvailable != null) queryParams['is_available'] = isAvailable.toString();
+    if (isAvailable != null)
+      queryParams['is_available'] = isAvailable.toString();
 
     final uri = Uri.parse('$base/counselor/time-slots/')
         .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
@@ -5074,7 +5175,7 @@ class ApiClient {
     bool? isAvailable,
   }) async {
     await _ensurePortDetected();
-    
+
     final body = <String, dynamic>{};
     if (dayOfWeek != null) body['day_of_week'] = dayOfWeek;
     if (startTime != null) body['start_time'] = startTime;
@@ -5109,7 +5210,7 @@ class ApiClient {
   /// [timeSlotId] - ID of the time slot to delete
   Future<void> deleteCounsellorTimeSlot(int timeSlotId) async {
     await _ensurePortDetected();
-    
+
     final response = await _sendAuthorized(
       (access) => http.delete(
         Uri.parse('$base/counselor/time-slots/$timeSlotId/'),
@@ -5131,7 +5232,7 @@ class ApiClient {
     String? endDate, // Format: "YYYY-MM-DD"
   }) async {
     await _ensurePortDetected();
-    
+
     final queryParams = <String, String>{};
     if (startDate != null) {
       queryParams['start_date'] = startDate;
@@ -5139,10 +5240,10 @@ class ApiClient {
     if (endDate != null) {
       queryParams['end_date'] = endDate;
     }
-    
+
     final uri = Uri.parse('$base/counselor/blocked-times/')
         .replace(queryParameters: queryParams);
-    
+
     final response = await _sendAuthorized(
       (access) => http.get(uri, headers: _headers(access)),
     );
@@ -5167,7 +5268,7 @@ class ApiClient {
     bool isAllDay = true,
   }) async {
     await _ensurePortDetected();
-    
+
     final payload = <String, dynamic>{
       'start_date': startDate,
       'end_date': endDate,
@@ -5176,7 +5277,7 @@ class ApiClient {
     if (startTime != null) payload['start_time'] = startTime;
     if (endTime != null) payload['end_time'] = endTime;
     if (reason != null && reason.isNotEmpty) payload['reason'] = reason;
-    
+
     final response = await _sendAuthorized(
       (access) => http.post(
         Uri.parse('$base/counselor/blocked-times/'),
@@ -5205,7 +5306,7 @@ class ApiClient {
     bool? isAllDay,
   }) async {
     await _ensurePortDetected();
-    
+
     final payload = <String, dynamic>{};
     if (startDate != null) payload['start_date'] = startDate;
     if (endDate != null) payload['end_date'] = endDate;
@@ -5213,7 +5314,7 @@ class ApiClient {
     if (endTime != null) payload['end_time'] = endTime;
     if (reason != null) payload['reason'] = reason;
     if (isAllDay != null) payload['is_all_day'] = isAllDay;
-    
+
     final response = await _sendAuthorized(
       (access) => http.patch(
         Uri.parse('$base/counselor/blocked-times/$id/'),
@@ -5234,7 +5335,7 @@ class ApiClient {
   /// Delete a blocked time
   Future<void> deleteBlockedTime(int id) async {
     await _ensurePortDetected();
-    
+
     final response = await _sendAuthorized(
       (access) => http.delete(
         Uri.parse('$base/counselor/blocked-times/$id/'),
@@ -5263,7 +5364,7 @@ class ApiClient {
     required String appType,
   }) async {
     await _ensurePortDetected();
-    
+
     final response = await _sendAuthorized(
       (access) => http.post(
         Uri.parse('$base/reminders/register-token/'),
@@ -5288,7 +5389,7 @@ class ApiClient {
   /// Get pending reminders for the authenticated user
   Future<List<Map<String, dynamic>>> getPendingReminders() async {
     await _ensurePortDetected();
-    
+
     final response = await _sendAuthorized(
       (access) => http.get(
         Uri.parse('$base/reminders/pending/'),
@@ -5315,7 +5416,7 @@ class ApiClient {
   /// [reminderId] - ID of the reminder to mark as sent
   Future<void> markReminderSent(int reminderId) async {
     await _ensurePortDetected();
-    
+
     final response = await _sendAuthorized(
       (access) => http.post(
         Uri.parse('$base/reminders/$reminderId/mark-sent/'),
@@ -5334,7 +5435,7 @@ class ApiClient {
   /// Get comprehensive user statistics (counsellors only)
   Future<Map<String, dynamic>> getUserStats(int userId) async {
     await _ensurePortDetected();
-    
+
     final response = await _sendAuthorized(
       (access) => http.get(
         Uri.parse('$base/counselor/user-stats/$userId/'),
@@ -5352,11 +5453,11 @@ class ApiClient {
   }
 
   // ==================== USER PRESCRIPTIONS & CLINICAL NOTES ====================
-  
+
   /// Get prescriptions for the current user (patient)
   Future<List<Map<String, dynamic>>> getUserPrescriptions() async {
     await _ensurePortDetected();
-    
+
     final response = await _sendAuthorized(
       (access) => http.get(
         Uri.parse('$base/user/prescriptions/'),
@@ -5367,7 +5468,9 @@ class ApiClient {
     if (response.statusCode == 200) {
       final decoded = jsonDecode(response.body);
       if (decoded is List) {
-        return decoded.whereType<Map<String, dynamic>>().toList(growable: false);
+        return decoded
+            .whereType<Map<String, dynamic>>()
+            .toList(growable: false);
       } else if (decoded is Map && decoded.containsKey('results')) {
         return (decoded['results'] as List)
             .whereType<Map<String, dynamic>>()
@@ -5388,7 +5491,7 @@ class ApiClient {
   /// Get clinical notes for the current user (patient)
   Future<List<Map<String, dynamic>>> getUserClinicalNotes() async {
     await _ensurePortDetected();
-    
+
     final response = await _sendAuthorized(
       (access) => http.get(
         Uri.parse('$base/user/clinical-notes/'),
@@ -5399,7 +5502,9 @@ class ApiClient {
     if (response.statusCode == 200) {
       final decoded = jsonDecode(response.body);
       if (decoded is List) {
-        return decoded.whereType<Map<String, dynamic>>().toList(growable: false);
+        return decoded
+            .whereType<Map<String, dynamic>>()
+            .toList(growable: false);
       } else if (decoded is Map && decoded.containsKey('results')) {
         return (decoded['results'] as List)
             .whereType<Map<String, dynamic>>()
@@ -5418,11 +5523,11 @@ class ApiClient {
   }
 
   // ==================== ADMIN METHODS ====================
-  
+
   /// Get all users (admin only) - extracts from sessions and other data
   Future<List<Map<String, dynamic>>> getAllUsers() async {
     await _ensurePortDetected();
-    
+
     // Try admin endpoint first
     try {
       final response = await _sendAuthorized(
@@ -5435,7 +5540,9 @@ class ApiClient {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         if (decoded is List) {
-          return decoded.whereType<Map<String, dynamic>>().toList(growable: false);
+          return decoded
+              .whereType<Map<String, dynamic>>()
+              .toList(growable: false);
         } else if (decoded is Map && decoded.containsKey('results')) {
           return (decoded['results'] as List)
               .whereType<Map<String, dynamic>>()
@@ -5451,9 +5558,9 @@ class ApiClient {
       final sessions = await getAllSessions();
       final chats = await getChatList();
       final calls = await getCallHistory();
-      
+
       final userMap = <int, Map<String, dynamic>>{};
-      
+
       // Extract from sessions
       for (final session in sessions) {
         final user = session['user'];
@@ -5464,7 +5571,7 @@ class ApiClient {
           }
         }
       }
-      
+
       // Extract from chats
       for (final chat in chats) {
         final user = chat['user'];
@@ -5475,7 +5582,7 @@ class ApiClient {
           }
         }
       }
-      
+
       // Extract from calls
       final callsData = calls['calls'] ?? calls['results'] ?? [];
       if (callsData is List) {
@@ -5491,7 +5598,7 @@ class ApiClient {
           }
         }
       }
-      
+
       return userMap.values.toList();
     } catch (e) {
       throw ApiClientException(
@@ -5503,7 +5610,7 @@ class ApiClient {
   /// Get all counsellors (admin only) - uses counsellor signups endpoint
   Future<List<Map<String, dynamic>>> getAllCounsellors() async {
     await _ensurePortDetected();
-    
+
     // Try admin endpoint first
     try {
       final response = await _sendAuthorized(
@@ -5516,7 +5623,9 @@ class ApiClient {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         if (decoded is List) {
-          return decoded.whereType<Map<String, dynamic>>().toList(growable: false);
+          return decoded
+              .whereType<Map<String, dynamic>>()
+              .toList(growable: false);
         } else if (decoded is Map && decoded.containsKey('results')) {
           return (decoded['results'] as List)
               .whereType<Map<String, dynamic>>()
@@ -5538,8 +5647,9 @@ class ApiClient {
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
-        final signups = decoded is List ? decoded : (decoded['results'] as List? ?? []);
-        
+        final signups =
+            decoded is List ? decoded : (decoded['results'] as List? ?? []);
+
         // Convert signups to counsellor format
         final counsellors = <Map<String, dynamic>>[];
         for (final signup in signups) {
@@ -5551,7 +5661,8 @@ class ApiClient {
                 'user': user,
                 'specialization': signup['specialization'] ?? 'Not specified',
                 'is_available': signup['is_available'] ?? false,
-                'is_verified': signup['is_completed'] ?? signup['is_verified'] ?? false,
+                'is_verified':
+                    signup['is_completed'] ?? signup['is_verified'] ?? false,
                 'experience_years': signup['experience_years'] ?? 0,
                 'bio': signup['bio'] ?? '',
               });
@@ -5568,7 +5679,7 @@ class ApiClient {
 
     // Fallback: Extract from sessions/chats/calls (handle errors gracefully)
     final counsellorMap = <int, Map<String, dynamic>>{};
-    
+
     // Try to get sessions (may fail if not authenticated)
     try {
       final sessions = await getAllSessions();
@@ -5576,10 +5687,12 @@ class ApiClient {
         final counsellor = session['counsellor'];
         if (counsellor != null && counsellor is Map) {
           final counsellorId = counsellor['id'];
-          if (counsellorId != null && !counsellorMap.containsKey(counsellorId)) {
+          if (counsellorId != null &&
+              !counsellorMap.containsKey(counsellorId)) {
             counsellorMap[counsellorId] = {
               'user': counsellor,
-              'specialization': session['counsellor_specialization'] ?? 'Not specified',
+              'specialization':
+                  session['counsellor_specialization'] ?? 'Not specified',
               'is_available': true,
               'is_verified': true,
             };
@@ -5589,7 +5702,7 @@ class ApiClient {
     } catch (e) {
       // Sessions may require auth, continue with other sources
     }
-    
+
     // Try to get chats (may fail if not authenticated)
     try {
       final chats = await getChatList();
@@ -5597,7 +5710,8 @@ class ApiClient {
         final counsellor = chat['counsellor'];
         if (counsellor != null && counsellor is Map) {
           final counsellorId = counsellor['id'];
-          if (counsellorId != null && !counsellorMap.containsKey(counsellorId)) {
+          if (counsellorId != null &&
+              !counsellorMap.containsKey(counsellorId)) {
             counsellorMap[counsellorId] = {
               'user': counsellor,
               'specialization': 'Not specified',
@@ -5610,7 +5724,7 @@ class ApiClient {
     } catch (e) {
       // Chats may require auth, continue with other sources
     }
-    
+
     // Try to get calls (may fail if not authenticated)
     try {
       final calls = await getCallHistory();
@@ -5621,7 +5735,8 @@ class ApiClient {
             final counsellor = call['counsellor'];
             if (counsellor != null && counsellor is Map) {
               final counsellorId = counsellor['id'];
-              if (counsellorId != null && !counsellorMap.containsKey(counsellorId)) {
+              if (counsellorId != null &&
+                  !counsellorMap.containsKey(counsellorId)) {
                 counsellorMap[counsellorId] = {
                   'user': counsellor,
                   'specialization': 'Not specified',
@@ -5636,12 +5751,12 @@ class ApiClient {
     } catch (e) {
       // Calls may require auth, continue
     }
-    
+
     // If we found any counsellors, return them
     if (counsellorMap.isNotEmpty) {
       return counsellorMap.values.toList();
     }
-    
+
     // If no counsellors found from any source, return empty list instead of throwing error
     return [];
   }
@@ -5652,7 +5767,7 @@ class ApiClient {
     required bool isActive,
   }) async {
     await _ensurePortDetected();
-    
+
     try {
       final response = await _sendAuthorized(
         (access) => http.patch(
@@ -5679,7 +5794,7 @@ class ApiClient {
     required int counsellorId,
   }) async {
     await _ensurePortDetected();
-    
+
     try {
       final response = await _sendAuthorized(
         (access) => http.delete(
@@ -5691,7 +5806,7 @@ class ApiClient {
       if (response.statusCode == 200 || response.statusCode == 204) {
         return (true, null);
       }
-      
+
       return (false, _extractErrorMessage(response));
     } catch (e) {
       return (false, 'Failed to delete counsellor: ${e.toString()}');
@@ -5705,12 +5820,12 @@ class ApiClient {
     String? accountStatus, // 'active', 'blocked', 'suspended'
   }) async {
     await _ensurePortDetected();
-    
+
     final payload = <String, dynamic>{};
     if (isVerified != null) payload['is_verified'] = isVerified;
     if (isAvailable != null) payload['is_available'] = isAvailable;
     if (accountStatus != null) payload['account_status'] = accountStatus;
-    
+
     try {
       // Try admin endpoint first
       final response = await _sendAuthorized(
@@ -5736,11 +5851,12 @@ class ApiClient {
             body: jsonEncode(payload),
           ),
         );
-        
-        if (updateResponse.statusCode == 200 || updateResponse.statusCode == 204) {
+
+        if (updateResponse.statusCode == 200 ||
+            updateResponse.statusCode == 204) {
           return (true, null);
         }
-        
+
         // If that fails, try to find the signup by user ID
         final signupsResponse = await _sendAuthorized(
           (access) => http.get(
@@ -5748,17 +5864,18 @@ class ApiClient {
             headers: _headers(access),
           ),
         );
-        
+
         if (signupsResponse.statusCode == 200) {
           final decoded = jsonDecode(signupsResponse.body);
-          final signups = decoded is List ? decoded : (decoded['results'] as List? ?? []);
-          
+          final signups =
+              decoded is List ? decoded : (decoded['results'] as List? ?? []);
+
           // Find the signup with matching ID or user ID
           final signup = signups.firstWhere(
             (s) => s['id'] == counsellorId || s['user']?['id'] == counsellorId,
             orElse: () => null,
           );
-          
+
           if (signup != null && signup['id'] != null) {
             final signupId = signup['id'];
             final updateResponse2 = await _sendAuthorized(
@@ -5768,14 +5885,15 @@ class ApiClient {
                 body: jsonEncode(payload),
               ),
             );
-            
-            if (updateResponse2.statusCode == 200 || updateResponse2.statusCode == 204) {
+
+            if (updateResponse2.statusCode == 200 ||
+                updateResponse2.statusCode == 204) {
               return (true, null);
             }
           }
         }
       } catch (_) {}
-      
+
       return (false, 'Unable to update counsellor status: ${e.toString()}');
     }
   }
@@ -5787,11 +5905,11 @@ class ApiClient {
     String? accountStatus, // 'active', 'blocked', 'suspended'
   }) async {
     await _ensurePortDetected();
-    
+
     final payload = <String, dynamic>{};
     if (isAvailable != null) payload['is_available'] = isAvailable;
     if (accountStatus != null) payload['account_status'] = accountStatus;
-    
+
     try {
       final response = await _sendAuthorized(
         (access) => http.patch(
@@ -5813,7 +5931,7 @@ class ApiClient {
   /// Get all doctors (public access - no authentication required)
   Future<List<Map<String, dynamic>>> getAllDoctors() async {
     await _ensurePortDetected();
-    
+
     // Try admin endpoint first if authenticated (includes status info)
     try {
       final access = await _accessToken;
@@ -5827,7 +5945,9 @@ class ApiClient {
           if (adminResponse.statusCode == 200) {
             final decoded = jsonDecode(adminResponse.body);
             if (decoded is List) {
-              return decoded.whereType<Map<String, dynamic>>().toList(growable: false);
+              return decoded
+                  .whereType<Map<String, dynamic>>()
+                  .toList(growable: false);
             }
             return [];
           }
@@ -5839,7 +5959,7 @@ class ApiClient {
       print('Admin doctors endpoint failed: $e, trying fallback...');
       // Fallback to regular endpoint if admin endpoint fails
     }
-    
+
     // Fallback to regular doctors endpoint
     try {
       final response = await _sendAuthorized(
@@ -5852,7 +5972,9 @@ class ApiClient {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         if (decoded is List) {
-          return decoded.whereType<Map<String, dynamic>>().toList(growable: false);
+          return decoded
+              .whereType<Map<String, dynamic>>()
+              .toList(growable: false);
         } else if (decoded is Map && decoded.containsKey('results')) {
           return (decoded['results'] as List)
               .whereType<Map<String, dynamic>>()
@@ -5884,7 +6006,7 @@ class ApiClient {
     String? endDate,
   }) async {
     await _ensurePortDetected();
-    
+
     final queryParams = <String, String>{};
     if (startDate != null) {
       queryParams['start_date'] = startDate;
@@ -5892,17 +6014,20 @@ class ApiClient {
     if (endDate != null) {
       queryParams['end_date'] = endDate;
     }
-    
+
     // Use public endpoint: /api/doctors/<doctor_id>/time-slots/
     final uri = Uri.parse('$base/doctors/$doctorId/time-slots/')
         .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
-    
-    final response = await http.get(uri, headers: {'Content-Type': 'application/json'});
+
+    final response =
+        await http.get(uri, headers: {'Content-Type': 'application/json'});
 
     if (response.statusCode == 200) {
       final decoded = jsonDecode(response.body);
       if (decoded is List) {
-        return decoded.whereType<Map<String, dynamic>>().toList(growable: false);
+        return decoded
+            .whereType<Map<String, dynamic>>()
+            .toList(growable: false);
       } else if (decoded is Map && decoded.containsKey('results')) {
         return (decoded['results'] as List)
             .whereType<Map<String, dynamic>>()
@@ -5920,7 +6045,7 @@ class ApiClient {
   /// [slotId] - ID of the time slot to book
   Future<void> bookDoctorTimeSlot(int slotId) async {
     await _ensurePortDetected();
-    
+
     // Note: This requires authentication. We mark the slot as unavailable.
     // The actual booking is done by creating a session with the doctor.
     // This method just marks the slot as booked.
@@ -5940,9 +6065,10 @@ class ApiClient {
   }
 
   /// Get all sessions (admin only) - uses existing sessions endpoints
-  Future<List<Map<String, dynamic>>> getAllSessions({String? status, String? date}) async {
+  Future<List<Map<String, dynamic>>> getAllSessions(
+      {String? status, String? date}) async {
     await _ensurePortDetected();
-    
+
     // Try admin endpoint first
     try {
       final queryParams = <String, String>{};
@@ -5950,13 +6076,14 @@ class ApiClient {
         queryParams['status'] = status;
       }
       if (date != null && date.isNotEmpty) {
-        queryParams['date'] = date;  // 'today' to filter by today's date
+        queryParams['date'] = date; // 'today' to filter by today's date
       }
-      
+
       final uri = queryParams.isEmpty
           ? Uri.parse('$base/admin/sessions/')
-          : Uri.parse('$base/admin/sessions/').replace(queryParameters: queryParams);
-      
+          : Uri.parse('$base/admin/sessions/')
+              .replace(queryParameters: queryParams);
+
       final response = await _sendAuthorized(
         (access) => http.get(uri, headers: _headers(access)),
       );
@@ -5964,7 +6091,9 @@ class ApiClient {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         if (decoded is List) {
-          return decoded.whereType<Map<String, dynamic>>().toList(growable: false);
+          return decoded
+              .whereType<Map<String, dynamic>>()
+              .toList(growable: false);
         } else if (decoded is Map) {
           // CRITICAL: When status filter is applied, backend returns all filtered sessions in 'results'
           // This contains ALL matching sessions (not paginated), so use this first
@@ -5973,13 +6102,13 @@ class ApiClient {
                 .whereType<Map<String, dynamic>>()
                 .toList(growable: false);
           }
-          
+
           // If no 'results' field, fall back to paginated 'sessions' object
           // Admin sessions endpoint returns {sessions: {upcoming_sessions: [], chat_sessions: [], call_sessions: []}, ...}
           if (decoded.containsKey('sessions') && decoded['sessions'] is Map) {
             final sessionsMap = decoded['sessions'] as Map<String, dynamic>;
             final allSessions = <Map<String, dynamic>>[];
-            
+
             // Combine all session types
             if (sessionsMap['upcoming_sessions'] is List) {
               allSessions.addAll((sessionsMap['upcoming_sessions'] as List)
@@ -5993,7 +6122,7 @@ class ApiClient {
               allSessions.addAll((sessionsMap['call_sessions'] as List)
                   .whereType<Map<String, dynamic>>());
             }
-            
+
             return allSessions;
           }
         }
@@ -6006,7 +6135,7 @@ class ApiClient {
     // Fallback: Combine sessions from multiple endpoints
     try {
       final allSessions = <Map<String, dynamic>>[];
-      
+
       // Get upcoming sessions
       try {
         final response = await _sendAuthorized(
@@ -6017,7 +6146,8 @@ class ApiClient {
         );
         if (response.statusCode == 200) {
           final decoded = jsonDecode(response.body);
-          final sessions = decoded is List ? decoded : (decoded['results'] as List? ?? []);
+          final sessions =
+              decoded is List ? decoded : (decoded['results'] as List? ?? []);
           allSessions.addAll(sessions.whereType<Map<String, dynamic>>());
         }
       } catch (_) {}
@@ -6032,7 +6162,8 @@ class ApiClient {
         );
         if (response.statusCode == 200) {
           final decoded = jsonDecode(response.body);
-          final sessions = decoded is List ? decoded : (decoded['results'] as List? ?? []);
+          final sessions =
+              decoded is List ? decoded : (decoded['results'] as List? ?? []);
           allSessions.addAll(sessions.whereType<Map<String, dynamic>>());
         }
       } catch (_) {}
@@ -6056,7 +6187,7 @@ class ApiClient {
   /// Get admin dashboard statistics - calculates from existing data
   Future<Map<String, dynamic>> getAdminStats() async {
     await _ensurePortDetected();
-    
+
     // Try admin endpoint first
     try {
       // Add timestamp to prevent caching
@@ -6074,7 +6205,8 @@ class ApiClient {
 
       if (response.statusCode == 200) {
         final stats = jsonDecode(response.body) as Map<String, dynamic>;
-        print('API Response - Sessions: ${stats['sessions']}, Total Sessions: ${stats['total_sessions']}, Daily Sessions: ${stats['daily_sessions']}');
+        print(
+            'API Response - Sessions: ${stats['sessions']}, Total Sessions: ${stats['total_sessions']}, Daily Sessions: ${stats['daily_sessions']}');
         print('API Response - Breakdown: ${stats['daily_sessions_breakdown']}');
         return stats;
       }
@@ -6088,14 +6220,15 @@ class ApiClient {
       final users = await getAllUsers();
       final counsellors = await getAllCounsellors();
       final sessions = await getAllSessions();
-      
+
       final now = DateTime.now();
       final last24Hours = now.subtract(const Duration(hours: 24));
-      
+
       // Get sessions from last 24 hours
       final dailySessions24h = sessions.where((s) {
         try {
-          final startTime = s['start_time'] ?? s['actual_start_time'] ?? s['created_at'];
+          final startTime =
+              s['start_time'] ?? s['actual_start_time'] ?? s['created_at'];
           if (startTime == null) return false;
           final sessionDate = DateTime.parse(startTime);
           return sessionDate.isAfter(last24Hours);
@@ -6103,33 +6236,45 @@ class ApiClient {
           return false;
         }
       }).toList();
-      
+
       final dailySessions = dailySessions24h.length;
-      
+
       // Breakdown by status
-      final completed = dailySessions24h.where((s) => s['session_status'] == 'completed').length;
-      final missed = dailySessions24h.where((s) => 
-        s['session_status'] == 'no_show' || s['session_status'] == 'cancelled'
-      ).length;
-      final scheduled = dailySessions24h.where((s) => s['session_status'] == 'scheduled').length;
-      final inProgress = dailySessions24h.where((s) => s['session_status'] == 'in_progress').length;
-      
+      final completed = dailySessions24h
+          .where((s) => s['session_status'] == 'completed')
+          .length;
+      final missed = dailySessions24h
+          .where((s) =>
+              s['session_status'] == 'no_show' ||
+              s['session_status'] == 'cancelled')
+          .length;
+      final scheduled = dailySessions24h
+          .where((s) => s['session_status'] == 'scheduled')
+          .length;
+      final inProgress = dailySessions24h
+          .where((s) => s['session_status'] == 'in_progress')
+          .length;
+
       // Calculate metrics
-      final completedSessions = dailySessions24h.where((s) => s['session_status'] == 'completed').toList();
+      final completedSessions = dailySessions24h
+          .where((s) => s['session_status'] == 'completed')
+          .toList();
       int totalDurationMinutes = 0;
       for (final s in completedSessions) {
         final duration = s['duration_minutes'];
         if (duration != null) {
-          totalDurationMinutes += duration is int ? duration : (duration as num).toInt();
+          totalDurationMinutes +=
+              duration is int ? duration : (duration as num).toInt();
         } else if (s['duration_seconds'] != null) {
           totalDurationMinutes += (s['duration_seconds'] as int) ~/ 60;
         }
       }
-      final avgDurationMinutes = completed > 0 ? totalDurationMinutes / completed : 0.0;
+      final avgDurationMinutes =
+          completed > 0 ? totalDurationMinutes / completed : 0.0;
 
       // Count total registered users (all users who created accounts)
       final totalRegisteredUsers = users.length;
-      
+
       // Count currently online users (based on last_login within last 15 minutes)
       final onlineThreshold = now.subtract(const Duration(minutes: 15));
       final onlineUsers = users.where((u) {
@@ -6155,7 +6300,9 @@ class ApiClient {
         }
       }).length;
 
-      final activeCounsellors = counsellors.where((c) => c['is_available'] == true && c['is_verified'] == true).length;
+      final activeCounsellors = counsellors
+          .where((c) => c['is_available'] == true && c['is_verified'] == true)
+          .length;
       final inactiveCounsellors = counsellors.length - activeCounsellors;
 
       return {
@@ -6173,8 +6320,8 @@ class ApiClient {
           'revenue': 0.0,
         },
         'total_sessions': sessions.length,
-        'active_users': totalRegisteredUsers,  // Total registered users
-        'online_users': onlineUsers,  // Currently online users
+        'active_users': totalRegisteredUsers, // Total registered users
+        'online_users': onlineUsers, // Currently online users
         'new_users_today': newUsersToday,
         'active_counsellors': activeCounsellors,
         'inactive_counsellors': inactiveCounsellors,
@@ -6190,7 +6337,7 @@ class ApiClient {
   /// Get admin finance reports - calculates from existing data
   Future<Map<String, dynamic>> getAdminFinanceReports() async {
     await _ensurePortDetected();
-    
+
     // Try admin endpoint first
     try {
       final response = await _sendAuthorized(
@@ -6212,7 +6359,7 @@ class ApiClient {
       final sessions = await getAllSessions();
       final today = DateTime.now();
       final monthStart = DateTime(today.year, today.month, 1);
-      
+
       double todayRevenue = 0;
       double monthRevenue = 0;
       double totalRevenue = 0;
@@ -6221,15 +6368,17 @@ class ApiClient {
 
       for (final session in sessions) {
         final costValue = session['cost'] ?? session['price'] ?? 0.0;
-        final revenue = costValue is num ? costValue.toDouble() : (costValue is String ? double.tryParse(costValue) ?? 0.0 : 0.0);
+        final revenue = costValue is num
+            ? costValue.toDouble()
+            : (costValue is String ? double.tryParse(costValue) ?? 0.0 : 0.0);
         totalRevenue += revenue;
 
         try {
           final scheduledAt = session['scheduled_at'] ?? session['created_at'];
           if (scheduledAt != null) {
             final sessionDate = DateTime.parse(scheduledAt);
-            if (sessionDate.year == today.year && 
-                sessionDate.month == today.month && 
+            if (sessionDate.year == today.year &&
+                sessionDate.month == today.month &&
                 sessionDate.day == today.day) {
               todayRevenue += revenue;
             }

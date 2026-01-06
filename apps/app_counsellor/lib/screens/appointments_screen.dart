@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:common/api/api_client.dart' hide SessionType;
+import 'package:common/utils/time_utils.dart';
 import 'package:common/widgets/widgets.dart';
 import '../models/session.dart';
 import '../utils/responsive.dart';
@@ -9,8 +10,9 @@ import 'chat_session_screen.dart';
 import 'audio_call_screen.dart';
 
 class AppointmentsScreen extends StatefulWidget {
-  final String? initialFilter; // 'all', 'upcoming', 'completed', 'cancelled', 'today', 'pending'
-  
+  final String?
+      initialFilter; // 'all', 'upcoming', 'completed', 'cancelled', 'today', 'pending'
+
   const AppointmentsScreen({super.key, this.initialFilter});
 
   @override
@@ -57,7 +59,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     try {
       // Get appointments from API
       final appointments = await _apiClient.getCounsellorAppointments();
-      
+
       // Always load pending sessions (needed for count badge)
       try {
         _pendingSessions = await _apiClient.getPendingSessions();
@@ -65,22 +67,25 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         appLogger.warning('Error loading pending sessions: $e');
         _pendingSessions = [];
       }
-      
+
       // Convert to Session objects
       final sessions = appointments.map((appointment) {
         final id = appointment['id'] as int? ?? 0;
         final userId = appointment['user'] as int? ?? 0;
-        final userName = appointment['client_name'] as String? ?? 
-                        appointment['user_username'] as String? ?? 
-                        'Unknown Client';
+        final userName = appointment['client_name'] as String? ??
+            appointment['user_username'] as String? ??
+            'Unknown Client';
         final scheduledTimeStr = appointment['start_time'] as String?;
-        final sessionType = appointment['session_type'] as String? ?? 'one_on_one';
-        final statusStr = appointment['session_status'] as String? ?? 'scheduled';
-        
+        final sessionType =
+            appointment['session_type'] as String? ?? 'one_on_one';
+        final statusStr =
+            appointment['session_status'] as String? ?? 'scheduled';
+
         DateTime? scheduledTime;
         if (scheduledTimeStr != null) {
           try {
-            scheduledTime = DateTime.parse(scheduledTimeStr);
+            scheduledTime =
+                parseServerToIst(scheduledTimeStr) ?? DateTime.now();
           } catch (e) {
             appLogger.warning('Error parsing session time: $e');
             scheduledTime = DateTime.now();
@@ -88,7 +93,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         } else {
           scheduledTime = DateTime.now();
         }
-        
+
         // Map session type
         SessionType type = SessionType.chat;
         if (sessionType == 'one_on_one' || sessionType == 'voice') {
@@ -96,7 +101,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         } else {
           type = SessionType.chat;
         }
-        
+
         // Map status
         SessionStatus status = SessionStatus.scheduled;
         switch (statusStr.toLowerCase()) {
@@ -118,10 +123,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           default:
             status = SessionStatus.scheduled;
         }
-        
+
         // Get duration (default 60 minutes)
         final durationMinutes = 60; // Could be added to the model later
-        
+
         return Session(
           id: id.toString(),
           clientId: userId.toString(),
@@ -133,7 +138,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           durationMinutes: durationMinutes,
         );
       }).toList();
-      
+
       // Sort by scheduled time (upcoming first)
       sessions.sort((a, b) => a.scheduledTime.compareTo(b.scheduledTime));
 
@@ -148,7 +153,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         _isLoading = false;
       });
       if (mounted) {
-        showErrorSnackBar(context, 'Failed to load appointments: ${e.toString()}');
+        showErrorSnackBar(
+            context, 'Failed to load appointments: ${e.toString()}');
       }
     }
   }
@@ -181,7 +187,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+                      Icon(Icons.error_outline,
+                          size: 64, color: Colors.red[300]),
                       const SizedBox(height: 16),
                       Text(
                         'Error loading appointments',
@@ -233,7 +240,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                                   children: [
                                     Icon(
                                       Icons.event_busy,
-                                      size: Responsive.isMobile(context) ? 56 : 64,
+                                      size: Responsive.isMobile(context)
+                                          ? 56
+                                          : 64,
                                       color: Colors.grey[400],
                                     ),
                                     const SizedBox(height: 16),
@@ -254,7 +263,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                               )
                             : ListView.builder(
                                 padding: EdgeInsets.symmetric(
-                                  horizontal: Responsive.horizontalPadding(context),
+                                  horizontal:
+                                      Responsive.horizontalPadding(context),
                                 ),
                                 itemCount: filteredSessions.length,
                                 itemBuilder: (context, index) {
@@ -271,35 +281,45 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
   Widget _buildFilterChip(String label, String value) {
     final isSelected = _selectedFilter == value;
-    
+
     // Calculate counts from actual data being displayed (not from stats which includes chats/calls)
     int? count;
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
     final todayEnd = todayStart.add(const Duration(days: 1));
-    
+
     if (value == 'completed') {
       // Count sessions with completed status from the actual appointments list
-      count = _sessions.where((s) => s.status == SessionStatus.completed).length;
+      count =
+          _sessions.where((s) => s.status == SessionStatus.completed).length;
     } else if (value == 'pending') {
       count = _pendingSessions.length;
     } else if (value == 'upcoming') {
       // Count scheduled sessions with future start time
-      count = _sessions.where((s) => s.status == SessionStatus.scheduled && s.scheduledTime.isAfter(now)).length;
+      count = _sessions
+          .where((s) =>
+              s.status == SessionStatus.scheduled &&
+              s.scheduledTime.isAfter(now))
+          .length;
     } else if (value == 'cancelled') {
       // Count cancelled and no_show sessions
-      count = _sessions.where((s) => s.status == SessionStatus.cancelled || s.status == SessionStatus.noShow).length;
+      count = _sessions
+          .where((s) =>
+              s.status == SessionStatus.cancelled ||
+              s.status == SessionStatus.noShow)
+          .length;
     } else if (value == 'today') {
       // Count sessions scheduled for today
-      count = _sessions.where((s) => 
-        s.scheduledTime.isAfter(todayStart) && 
-        s.scheduledTime.isBefore(todayEnd)
-      ).length;
+      count = _sessions
+          .where((s) =>
+              s.scheduledTime.isAfter(todayStart) &&
+              s.scheduledTime.isBefore(todayEnd))
+          .length;
     } else if (value == 'all') {
       // Count all sessions
       count = _sessions.length;
     }
-    
+
     return FilterChip(
       label: Row(
         mainAxisSize: MainAxisSize.min,
@@ -310,8 +330,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: value == 'completed' 
-                    ? Colors.green.shade100 
+                color: value == 'completed'
+                    ? Colors.green.shade100
                     : value == 'pending'
                         ? Colors.orange.shade100
                         : value == 'cancelled'
@@ -324,8 +344,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: value == 'completed' 
-                      ? Colors.green.shade700 
+                  color: value == 'completed'
+                      ? Colors.green.shade700
                       : value == 'pending'
                           ? Colors.orange.shade700
                           : value == 'cancelled'
@@ -515,12 +535,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
     final todayEnd = todayStart.add(const Duration(days: 1));
-    
+
     switch (_selectedFilter) {
       case 'today':
         return _sessions
-            .where((s) => 
-                s.scheduledTime.isAfter(todayStart) && 
+            .where((s) =>
+                s.scheduledTime.isAfter(todayStart) &&
                 s.scheduledTime.isBefore(todayEnd))
             .toList();
       case 'pending':
@@ -528,11 +548,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         return _pendingSessions.map((pending) {
           final id = pending['id'] as int? ?? 0;
           final userId = pending['user'] as int? ?? 0;
-          final userName = pending['client_name'] as String? ?? 
-                          pending['user_username'] as String? ?? 
-                          'Unknown Client';
+          final userName = pending['client_name'] as String? ??
+              pending['user_username'] as String? ??
+              'Unknown Client';
           final scheduledTimeStr = pending['start_time'] as String?;
-          
+
           DateTime? scheduledTime;
           if (scheduledTimeStr != null) {
             try {
@@ -543,12 +563,14 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           } else {
             scheduledTime = DateTime.now();
           }
-          
-          final sessionType = pending['session_type'] as String? ?? 'one_on_one';
-          SessionType type = sessionType == 'one_on_one' || sessionType == 'voice'
-              ? SessionType.voice
-              : SessionType.chat;
-          
+
+          final sessionType =
+              pending['session_type'] as String? ?? 'one_on_one';
+          SessionType type =
+              sessionType == 'one_on_one' || sessionType == 'voice'
+                  ? SessionType.voice
+                  : SessionType.chat;
+
           return Session(
             id: id.toString(),
             clientId: userId.toString(),
@@ -562,7 +584,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         }).toList();
       case 'upcoming':
         return _sessions
-            .where((s) => s.status == SessionStatus.scheduled && s.scheduledTime.isAfter(now))
+            .where((s) =>
+                s.status == SessionStatus.scheduled &&
+                s.scheduledTime.isAfter(now))
             .toList();
       case 'completed':
         return _sessions

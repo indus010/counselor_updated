@@ -97,31 +97,31 @@ def get_env(key, default=None):
 # All database settings can be configured via environment variables or .env file
 # Default values are provided for local development
 import os
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': os.environ.get('POSTGRES_DB', 'ucad'),
-#         'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-#         'PASSWORD': os.environ.get('POSTGRES_PASSWORD', '2828'),
-#         'HOST': os.environ.get(
-#             'POSTGRES_HOST',
-#             'postgres' if is_docker() else 'localhost'
-#         ),
-#         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
-#     }
-# }
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.environ.get('POSTGRES_DB', 'ucad'),
+        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', '9396'),
+        'HOST': os.environ.get(
+            'POSTGRES_HOST',
+            'postgres' if is_docker() else 'localhost'
+        ),
+        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
 }
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.sqlite3',
+#         'NAME': BASE_DIR / 'db.sqlite3',
+#     }
+# }
 
 # print(f"[DATABASE] Using PostgreSQL: {DATABASES['default']['HOST']}:{DATABASES['default']['PORT']}/{DATABASES['default']['NAME']}")
 AUTH_PASSWORD_VALIDATORS: list[dict[str, str]] = []
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
 USE_TZ = True
 
@@ -266,7 +266,7 @@ CELERY_RESULT_BACKEND = get_env('REDIS_URL', f'redis://{redis_host}:{redis_port}
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
-CELERY_TIMEZONE = 'UTC'
+CELERY_TIMEZONE = 'Asia/Kolkata'
 CELERY_ENABLE_UTC = True
 
 # Celery Beat (Scheduler) - only if django_celery_beat is installed

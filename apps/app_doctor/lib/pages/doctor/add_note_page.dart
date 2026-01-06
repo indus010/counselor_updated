@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:demo/services/doctor_api_service.dart';
 import 'package:intl/intl.dart';
+import 'package:common/utils/time_utils.dart';
 
 class AddNotePage extends StatefulWidget {
   final List<Map<String, dynamic>> existingNotes;
@@ -28,7 +29,7 @@ class _AddNotePageState extends State<AddNotePage> {
   void initState() {
     super.initState();
     _notes = List.from(widget.existingNotes);
-    
+
     // If editing, populate fields
     if (widget.noteToEdit != null) {
       _noteCtrl.text = widget.noteToEdit!['note_text'] as String? ?? '';
@@ -54,20 +55,22 @@ class _AddNotePageState extends State<AddNotePage> {
   Future<void> _save() async {
     final text = _noteCtrl.text.trim();
     if (text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a note')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please enter a note')));
       return;
     }
-    
+
     setState(() => _isSaving = true);
-    
+
     // Check if backend is available
     final isBackendAvailable = await DoctorApiService.checkBackendHealth();
-    
+
     // If editing an existing note
     if (widget.noteToEdit != null && widget.noteToEdit!['id'] != null) {
-      if (widget.apiService != null && widget.apiService!.isAuthenticated && isBackendAvailable) {
+      if (widget.apiService != null &&
+          widget.apiService!.isAuthenticated &&
+          isBackendAvailable) {
         try {
           final noteId = widget.noteToEdit!['id'] as int;
           await widget.apiService!.updateNote(
@@ -75,7 +78,7 @@ class _AddNotePageState extends State<AddNotePage> {
             noteText: text,
             isPinned: _isPinned,
           );
-          
+
           if (mounted) {
             setState(() => _isSaving = false);
             ScaffoldMessenger.of(context).showSnackBar(
@@ -123,26 +126,32 @@ class _AddNotePageState extends State<AddNotePage> {
       }
       return;
     }
-    
+
     // If API service is available and user is authenticated, save to backend
-    if (widget.apiService != null && widget.apiService!.isAuthenticated && isBackendAvailable) {
+    if (widget.apiService != null &&
+        widget.apiService!.isAuthenticated &&
+        isBackendAvailable) {
       try {
         print('[AddNotePage] Attempting to save note to backend...');
-        print('[AddNotePage] Note text: ${text.substring(0, text.length > 50 ? 50 : text.length)}...');
+        print(
+          '[AddNotePage] Note text: ${text.substring(0, text.length > 50 ? 50 : text.length)}...',
+        );
         print('[AddNotePage] Is pinned: $_isPinned');
-        
+
         final result = await widget.apiService!.createNote(
           noteText: text,
           isPinned: _isPinned,
         );
-        
+
         print('[AddNotePage] ✓ Note saved successfully! ID: ${result['id']}');
-        
+
         if (mounted) {
           setState(() => _isSaving = false);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Note saved successfully to database (ID: ${result['id']})'),
+              content: Text(
+                'Note saved successfully to database (ID: ${result['id']})',
+              ),
               backgroundColor: Colors.green,
               duration: const Duration(seconds: 3),
             ),
@@ -171,16 +180,15 @@ class _AddNotePageState extends State<AddNotePage> {
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Backend not available. Note saved locally (demo mode).'),
+            content: Text(
+              'Backend not available. Note saved locally (demo mode).',
+            ),
             backgroundColor: Colors.orange,
           ),
         );
         await Future.delayed(const Duration(milliseconds: 500));
         if (mounted) {
-          Navigator.pop(context, {
-            'note': text,
-            'isPinned': _isPinned,
-          });
+          Navigator.pop(context, {'note': text, 'isPinned': _isPinned});
         }
       }
     }
@@ -197,7 +205,7 @@ class _AddNotePageState extends State<AddNotePage> {
         ),
       ),
     );
-    
+
     if (result != null && result.containsKey('saved') && mounted) {
       // Reload notes if saved
       if (widget.apiService != null && widget.apiService!.isAuthenticated) {
@@ -218,12 +226,10 @@ class _AddNotePageState extends State<AddNotePage> {
       return _getISTDateTime();
     }
     try {
-      final dateTime = DateTime.parse(dateTimeString);
-      // If already in UTC, add 5:30 for IST. If in local time, convert to UTC first
-      final utcDateTime = dateTime.isUtc ? dateTime : dateTime.toUtc();
-      final istDateTime = utcDateTime.add(const Duration(hours: 5, minutes: 30));
+      final dateTime = parseServerToIst(dateTimeString);
+      if (dateTime == null) return _getISTDateTime();
       final dateFormat = DateFormat('dd MMM yyyy, hh:mm a');
-      return dateFormat.format(istDateTime);
+      return dateFormat.format(dateTime);
     } catch (e) {
       return _getISTDateTime();
     }
@@ -232,17 +238,17 @@ class _AddNotePageState extends State<AddNotePage> {
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.noteToEdit != null;
-    
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isEditing ? 'Edit note' : 'Add quick note'),
-      ),
+      appBar: AppBar(title: Text(isEditing ? 'Edit note' : 'Add quick note')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Save a private note for yourself (clinic reminders, patterns, etc.).'),
+            const Text(
+              'Save a private note for yourself (clinic reminders, patterns, etc.).',
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: _noteCtrl,
@@ -263,7 +269,11 @@ class _AddNotePageState extends State<AddNotePage> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.access_time, size: 16, color: Colors.grey.shade700),
+                  Icon(
+                    Icons.access_time,
+                    size: 16,
+                    color: Colors.grey.shade700,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Date & Time (IST): ${_getISTDateTime()}',
@@ -284,7 +294,10 @@ class _AddNotePageState extends State<AddNotePage> {
             ),
             const SizedBox(height: 20),
             if (_notes.isNotEmpty) ...[
-              const Text('Saved notes', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              const Text(
+                'Saved notes',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 8),
               Expanded(
                 child: ListView.builder(
@@ -295,15 +308,21 @@ class _AddNotePageState extends State<AddNotePage> {
                     final createdAt = note['created_at'] as String?;
                     final isPinned = note['is_pinned'] as bool? ?? false;
                     final noteId = note['id'];
-                    
+
                     return Card(
                       elevation: 0,
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       color: const Color(0xFFF3F0FF),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                       child: ListTile(
                         leading: isPinned
-                            ? const Icon(Icons.push_pin, size: 20, color: Colors.orange)
+                            ? const Icon(
+                                Icons.push_pin,
+                                size: 20,
+                                color: Colors.orange,
+                              )
                             : null,
                         title: Text(
                           noteText,

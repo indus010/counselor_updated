@@ -6,19 +6,19 @@ Write-Host ""
 Write-Host "[1/3] Stopping process blocking port 8000..." -ForegroundColor Yellow
 $blockingProcess = Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
 if ($blockingProcess) {
-    foreach ($pid in $blockingProcess) {
+    foreach ($procId in $blockingProcess) {
         try {
-            $proc = Get-Process -Id $pid -ErrorAction SilentlyContinue
+            $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
             if ($proc) {
-                Write-Host "  Found process: $($proc.ProcessName) (PID: $pid)" -ForegroundColor Yellow
+                Write-Host "  Found process: $($proc.ProcessName) (PID: $procId)" -ForegroundColor Yellow
                 Write-Host "  Attempting to stop..." -ForegroundColor Yellow
-                Stop-Process -Id $pid -Force -ErrorAction Stop
+                Stop-Process -Id $procId -Force -ErrorAction Stop
                 Write-Host "  ✓ Process stopped" -ForegroundColor Green
             }
         } catch {
-            Write-Warning "  ✗ Could not stop process $pid. You may need to:"
+            Write-Warning "  ✗ Could not stop process $procId. You may need to:"
             Write-Host "    1. Open Task Manager" -ForegroundColor Yellow
-            Write-Host "    2. Find process with PID $pid" -ForegroundColor Yellow
+            Write-Host "    2. Find process with PID $procId" -ForegroundColor Yellow
             Write-Host "    3. End the process manually" -ForegroundColor Yellow
             Write-Host ""
             Write-Host "  Or run PowerShell as Administrator and try again." -ForegroundColor Yellow

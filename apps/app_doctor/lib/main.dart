@@ -115,6 +115,9 @@ class EditProfilePage extends StatelessWidget {
       ),
     );
   }
+
+  /// Simple login page for doctors. On successful validation it opens the
+  /// existing `DoctorDashboardPage` (no dashboard changes were made).
 }
 
 /// Simple login page for doctors. On successful validation it opens the
@@ -447,18 +450,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      IconButton(
-                        tooltip: 'Reports & Metrics',
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const DoctorReportsPage(),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.analytics_outlined),
-                      ),
+                      // Reports & Metrics button removed from the login page
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -542,6 +534,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
   // Dynamic data from API
   List<_ConsultItem> scheduledConsults = [];
   List<_ConsultItem> urgentConsults = [];
+  List<Map<String, dynamic>> _followUps = [];
   List<Map<String, dynamic>> queuedCalls = []; // Incoming call requests
   // Removed pendingPrescriptions - prescriptions now go directly to history
   // Mapping from consult id -> patient id (when available from API)
@@ -554,6 +547,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     _checkBackendAvailability();
     _loadNotes();
     _loadAppointments();
+    _loadFollowUps();
     _loadQueuedCalls();
     _loadAllPrescriptionHistory();
     // Auto-refresh data every 5 seconds for real-time updates
@@ -562,6 +556,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
       if (mounted) {
         _loadNotes();
         _loadAppointments();
+        _loadFollowUps();
         _loadQueuedCalls();
         _loadAllPrescriptionHistory();
       }
@@ -749,6 +744,29 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
       if (mounted) {
         setState(() {
           queuedCalls = [];
+        });
+      }
+    }
+  }
+
+  Future<void> _loadFollowUps() async {
+    if (!_apiService.isAuthenticated) {
+      _followUps = [];
+      if (mounted) setState(() {});
+      return;
+    }
+
+    try {
+      final followups = await _apiService.getFollowUps();
+      if (mounted) {
+        setState(() {
+          _followUps = followups;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _followUps = [];
         });
       }
     }
@@ -1086,6 +1104,8 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                   _buildQuickActionsRow(colorScheme),
                   const SizedBox(height: 20),
                   _buildConsultQueueCard(colorScheme),
+                  const SizedBox(height: 20),
+                  _buildFollowUpsCard(colorScheme),
                   const SizedBox(height: 20),
                   _buildAvailabilityCard(colorScheme),
                   const SizedBox(height: 20),
@@ -1447,9 +1467,26 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
             : (pidRaw != null ? int.tryParse('$pidRaw') : null);
 
         if (patientId != null) {
-          // create follow-up via API and refresh appointments
+          // Prevent duplicate follow-ups: check if a scheduled follow-up already exists
           () async {
             try {
+              final existing = await _apiService.getFollowUps(
+                patientId: patientId,
+                status: 'scheduled',
+              );
+              if (existing.isNotEmpty) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'A scheduled follow-up already exists for $name.',
+                    ),
+                  ),
+                );
+                return;
+              }
+
+              // create follow-up via API and refresh appointments
               await _apiService.createFollowUp(
                 patientId: patientId,
                 scheduledDate: (date ?? DateTime.now())
@@ -2596,6 +2633,52 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
       ),
     );
   }
+
+  Widget _buildFollowUpsCard(ColorScheme colorScheme) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(10),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Doctor\'s Follow-ups',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          if (_followUps.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text('No follow-ups scheduled.'),
+            )
+          else
+            ..._followUps.map((f) {
+              final sdStr = f['scheduled_date'] as String?;
+              final sd = DateTime.tryParse(sdStr ?? '')?.toLocal();
+              final patientName =
+                  f['patient_name'] ?? f['patient_username'] ?? 'Patient';
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(patientName),
+                subtitle: Text(sd != null ? _formatDate(sd) : 'Unknown date'),
+                trailing: Text((f['status'] ?? '').toString()),
+              );
+            }).toList(),
+        ],
+      ),
+    );
+  }
 }
 
 /// =================== SIMPLE DATA MODELS ===================
@@ -2612,8 +2695,8 @@ class _ConsultItem {
     required this.patientName,
     required this.subtitle,
     this.isUrgent = false,
-    this.callType = 'video', // Default to video for backward compatibility
-  });
+    String? callType,
+  }) : callType = callType ?? 'video';
 }
 
 class PrescriptionItem {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:common/api/api_client.dart';
+import 'package:common/utils/time_utils.dart';
 import '../widgets/localized_widget_mixin.dart';
 
 class ChatHistoryViewer extends StatefulWidget {
@@ -17,7 +18,8 @@ class ChatHistoryViewer extends StatefulWidget {
   State<ChatHistoryViewer> createState() => _ChatHistoryViewerState();
 }
 
-class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWidgetMixin {
+class _ChatHistoryViewerState extends State<ChatHistoryViewer>
+    with LocalizedWidgetMixin {
   final ApiClient _api = ApiClient();
   bool _loading = true;
   String? _error;
@@ -45,12 +47,12 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
     try {
       final messages = await _api.getChatMessages(widget.chatId);
       if (!mounted) return;
-      
+
       setState(() {
         _messages = messages;
         _loading = false;
       });
-      
+
       // Scroll to bottom after loading
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
@@ -75,11 +77,12 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
   String _formatTimestamp(String? timestampStr) {
     if (timestampStr == null || timestampStr.isEmpty) return '';
     try {
-      final date = DateTime.parse(timestampStr);
+      final date = parseServerToIst(timestampStr);
+      if (date == null) return '';
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final messageDate = DateTime(date.year, date.month, date.day);
-      
+
       if (messageDate == today) {
         return DateFormat('h:mm a').format(date);
       } else {
@@ -104,7 +107,8 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
             if (_messages.isNotEmpty)
               Text(
                 '${_messages.length} message${_messages.length != 1 ? 's' : ''}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+                style: const TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.normal),
               ),
           ],
         ),
@@ -124,14 +128,20 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
                       Icon(
                         Icons.error_outline,
                         size: 48,
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withOpacity(0.6),
                       ),
                       const SizedBox(height: 16),
                       Text(
                         _error!,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withOpacity(0.7),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -175,21 +185,24 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
                         final message = _messages[index];
                         final text = message['text']?.toString() ?? '';
                         final isUser = message['is_user'] == true;
-                        final timestamp = message['created_at']?.toString() ?? 
-                                         message['timestamp']?.toString() ?? '';
+                        final timestamp = message['created_at']?.toString() ??
+                            message['timestamp']?.toString() ??
+                            '';
                         final timestampFormatted = _formatTimestamp(timestamp);
 
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 16),
                           child: Row(
-                            mainAxisAlignment:
-                                isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+                            mainAxisAlignment: isUser
+                                ? MainAxisAlignment.end
+                                : MainAxisAlignment.start,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               if (!isUser) ...[
                                 Builder(
                                   builder: (context) {
-                                    final colorScheme = Theme.of(context).colorScheme;
+                                    final colorScheme =
+                                        Theme.of(context).colorScheme;
                                     return CircleAvatar(
                                       backgroundColor: colorScheme.primary,
                                       radius: 18,
@@ -205,8 +218,9 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
                               ],
                               Flexible(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                                  crossAxisAlignment: isUser
+                                      ? CrossAxisAlignment.end
+                                      : CrossAxisAlignment.start,
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(
@@ -215,15 +229,23 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
                                       ),
                                       decoration: BoxDecoration(
                                         color: isUser
-                                            ? Theme.of(context).colorScheme.primary
-                                            : Theme.of(context).brightness == Brightness.dark
-                                                ? Theme.of(context).colorScheme.surface.withOpacity(0.5)
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Theme.of(context).brightness ==
+                                                    Brightness.dark
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .surface
+                                                    .withOpacity(0.5)
                                                 : Colors.grey[200]!,
                                         borderRadius: BorderRadius.only(
                                           topLeft: const Radius.circular(20),
                                           topRight: const Radius.circular(20),
-                                          bottomLeft: Radius.circular(isUser ? 20 : 0),
-                                          bottomRight: Radius.circular(isUser ? 0 : 20),
+                                          bottomLeft:
+                                              Radius.circular(isUser ? 20 : 0),
+                                          bottomRight:
+                                              Radius.circular(isUser ? 0 : 20),
                                         ),
                                       ),
                                       child: Text(
@@ -231,8 +253,12 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
                                         style: TextStyle(
                                           fontSize: 15,
                                           color: isUser
-                                              ? Theme.of(context).colorScheme.onPrimary
-                                              : Theme.of(context).colorScheme.onSurface,
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .onPrimary
+                                              : Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface,
                                           height: 1.4,
                                         ),
                                       ),
@@ -255,7 +281,8 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
                                 const CircleAvatar(
                                   backgroundColor: Color(0xFF8B5FBF),
                                   radius: 18,
-                                  child: Icon(Icons.person, color: Colors.white, size: 20),
+                                  child: Icon(Icons.person,
+                                      color: Colors.white, size: 20),
                                 ),
                               ],
                             ],
@@ -266,4 +293,3 @@ class _ChatHistoryViewerState extends State<ChatHistoryViewer> with LocalizedWid
     );
   }
 }
-

@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:demo/services/doctor_api_service.dart';
 import 'package:intl/intl.dart';
+import 'package:common/utils/time_utils.dart';
 
 class DoctorAvailabilityPage extends StatefulWidget {
   final DoctorApiService apiService;
 
-  const DoctorAvailabilityPage({
-    super.key,
-    required this.apiService,
-  });
+  const DoctorAvailabilityPage({super.key, required this.apiService});
 
   @override
   State<DoctorAvailabilityPage> createState() => _DoctorAvailabilityPageState();
@@ -41,25 +39,30 @@ class _DoctorAvailabilityPageState extends State<DoctorAvailabilityPage> {
     setState(() => _isLoading = true);
     try {
       final slots = await widget.apiService.getTimeSlots();
-      
+
       // Filter out completed/past slots
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      
+
       final activeSlots = slots.where((slot) {
         try {
           final dateStr = slot['date'] as String?;
           if (dateStr == null) return false;
-          
-          // Parse the date
-          final slotDate = DateTime.parse(dateStr);
-          final slotDateOnly = DateTime(slotDate.year, slotDate.month, slotDate.day);
-          
+
+          // Parse the date into IST
+          final slotDate = parseServerToIst(dateStr);
+          if (slotDate == null) return false;
+          final slotDateOnly = DateTime(
+            slotDate.year,
+            slotDate.month,
+            slotDate.day,
+          );
+
           // Check if the date is in the past
           if (slotDateOnly.isBefore(today)) {
             return false; // Past date - slot is completed
           }
-          
+
           // If it's today, check if the end time has passed
           if (slotDateOnly.year == today.year &&
               slotDateOnly.month == today.month &&
@@ -79,7 +82,7 @@ class _DoctorAvailabilityPageState extends State<DoctorAvailabilityPage> {
                     endHour,
                     endMinute,
                   );
-                  
+
                   // If end time has passed, slot is completed
                   if (slotEndDateTime.isBefore(now)) {
                     return false;
@@ -90,14 +93,14 @@ class _DoctorAvailabilityPageState extends State<DoctorAvailabilityPage> {
               }
             }
           }
-          
+
           return true; // Slot is still active
         } catch (e) {
           // If date parsing fails, exclude the slot
           return false;
         }
       }).toList();
-      
+
       setState(() {
         _timeSlots = activeSlots;
         _isLoading = false;
@@ -155,9 +158,7 @@ class _DoctorAvailabilityPageState extends State<DoctorAvailabilityPage> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             child: const Text('Delete'),
           ),
         ],
@@ -169,15 +170,15 @@ class _DoctorAvailabilityPageState extends State<DoctorAvailabilityPage> {
         await widget.apiService.deleteTimeSlot(id);
         _loadTimeSlots();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Time slot deleted')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Time slot deleted')));
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to delete: $e')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Failed to delete: $e')));
         }
       }
     }
@@ -203,7 +204,10 @@ class _DoctorAvailabilityPageState extends State<DoctorAvailabilityPage> {
                     children: [
                       const Text(
                         'Set your consultation hours and pricing',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       ElevatedButton.icon(
                         onPressed: _addTimeSlot,
@@ -223,16 +227,26 @@ class _DoctorAvailabilityPageState extends State<DoctorAvailabilityPage> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.calendar_today, size: 64, color: Colors.grey.shade400),
+                              Icon(
+                                Icons.calendar_today,
+                                size: 64,
+                                color: Colors.grey.shade400,
+                              ),
                               const SizedBox(height: 16),
                               Text(
                                 'No availability set',
-                                style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
+                                style: TextStyle(
+                                  color: Colors.grey.shade600,
+                                  fontSize: 16,
+                                ),
                               ),
                               const SizedBox(height: 8),
                               Text(
                                 'Add time slots to let patients book consultations',
-                                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                                style: TextStyle(
+                                  color: Colors.grey.shade500,
+                                  fontSize: 12,
+                                ),
                               ),
                             ],
                           ),
@@ -247,20 +261,25 @@ class _DoctorAvailabilityPageState extends State<DoctorAvailabilityPage> {
                             try {
                               final dateStr = slot['date'] as String?;
                               if (dateStr != null) {
-                                slotDate = DateTime.parse(dateStr);
+                                slotDate = parseServerToIst(dateStr);
                               }
                             } catch (e) {
                               // Invalid date format
                             }
-                            
+
                             return Card(
                               margin: const EdgeInsets.only(bottom: 12),
                               child: ListTile(
                                 title: Text(
                                   slotDate != null
-                                      ? DateFormat('dd MMM yyyy').format(slotDate)
-                                      : slot['date'] as String? ?? 'Date not set',
-                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                      ? DateFormat(
+                                          'dd MMM yyyy',
+                                        ).format(slotDate)
+                                      : slot['date'] as String? ??
+                                            'Date not set',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -286,13 +305,19 @@ class _DoctorAvailabilityPageState extends State<DoctorAvailabilityPage> {
                                       (slot['is_available'] as bool? ?? true)
                                           ? Icons.check_circle
                                           : Icons.cancel,
-                                      color: (slot['is_available'] as bool? ?? true)
+                                      color:
+                                          (slot['is_available'] as bool? ??
+                                              true)
                                           ? Colors.green
                                           : Colors.red,
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.delete, color: Colors.red),
-                                      onPressed: () => _deleteTimeSlot(slot['id'] as int),
+                                      icon: const Icon(
+                                        Icons.delete,
+                                        color: Colors.red,
+                                      ),
+                                      onPressed: () =>
+                                          _deleteTimeSlot(slot['id'] as int),
                                     ),
                                   ],
                                 ),
@@ -359,7 +384,7 @@ class _AddTimeSlotDialogState extends State<_AddTimeSlotDialog> {
       // Convert TimeOfDay to minutes since midnight
       final startMinutes = _startTime!.hour * 60 + _startTime!.minute;
       final endMinutes = _endTime!.hour * 60 + _endTime!.minute;
-      
+
       // Calculate duration in minutes
       if (endMinutes >= startMinutes) {
         // Same day: end time is after start time
@@ -454,7 +479,8 @@ class _AddTimeSlotDialogState extends State<_AddTimeSlotDialog> {
                   ),
                 ),
               ),
-              if (_formKey.currentState?.validate() == false && _selectedDate == null)
+              if (_formKey.currentState?.validate() == false &&
+                  _selectedDate == null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8.0, left: 12.0),
                   child: Text(
@@ -473,7 +499,9 @@ class _AddTimeSlotDialogState extends State<_AddTimeSlotDialog> {
                           labelText: 'Start Time',
                           border: OutlineInputBorder(),
                         ),
-                        child: Text(_startTime?.format(context) ?? 'Select time'),
+                        child: Text(
+                          _startTime?.format(context) ?? 'Select time',
+                        ),
                       ),
                     ),
                   ),
@@ -534,12 +562,15 @@ class _AddTimeSlotDialogState extends State<_AddTimeSlotDialog> {
                 _startTime != null &&
                 _endTime != null) {
               // Format date as YYYY-MM-DD
-              final dateStr = '${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}';
+              final dateStr =
+                  '${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}';
               // Format time as HH:mm:ss (Django TimeField expects this format)
               Navigator.pop(context, {
                 'date': dateStr,
-                'start_time': '${_startTime!.hour.toString().padLeft(2, '0')}:${_startTime!.minute.toString().padLeft(2, '0')}:00',
-                'end_time': '${_endTime!.hour.toString().padLeft(2, '0')}:${_endTime!.minute.toString().padLeft(2, '0')}:00',
+                'start_time':
+                    '${_startTime!.hour.toString().padLeft(2, '0')}:${_startTime!.minute.toString().padLeft(2, '0')}:00',
+                'end_time':
+                    '${_endTime!.hour.toString().padLeft(2, '0')}:${_endTime!.minute.toString().padLeft(2, '0')}:00',
                 'session_duration_minutes': int.parse(_durationCtrl.text),
                 // 'consultation_cost' removed: price is no longer stored per slot
               });
