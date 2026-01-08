@@ -44,9 +44,11 @@ class CounsellorAppointmentsView(generics.ListAPIView):
         if not hasattr(self.request.user, 'counsellorprofile'):
             return UpcomingSession.objects.none()
         
-        # Get all sessions where counsellor is assigned to this counselor
+        # Get all sessions assigned to this counsellor OR unassigned sessions
+        # (unassigned sessions are useful for counsellors to see pending bookings)
+        from django.db.models import Q
         queryset = UpcomingSession.objects.filter(
-            counsellor=self.request.user
+            Q(counsellor=self.request.user) | Q(counsellor__isnull=True)
         ).select_related('user', 'counsellor').order_by('start_time')
         
         # Filter by status if provided

@@ -2366,6 +2366,58 @@ class UserFeedbackSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'counsellor', 'created_at', 'updated_at')
 
 
+class SupportTicketSerializer(serializers.ModelSerializer):
+    """Serializer for SupportTicket model.
+
+    Validates attachment size (30 MB limit) and associates the submitting
+    user automatically when creating via the API view.
+    """
+    user_username = serializers.CharField(source='user.username', read_only=True)
+
+    class Meta:
+        from .models import SupportTicket  # local import to avoid circular issues
+
+        model = SupportTicket
+        fields = (
+            'id',
+            'user',
+            'user_username',
+            'title',
+            'description',
+            'attachment',
+            'status',
+            'created_at',
+            'updated_at',
+        )
+        read_only_fields = ('id', 'user', 'status', 'created_at', 'updated_at')
+
+    def validate_attachment(self, value):
+        if not value:
+            return value
+        # limit: 30 MB
+        max_bytes = 30 * 1024 * 1024
+        try:
+            size = value.size
+        except Exception:
+            size = None
+        if size is not None and size > max_bytes:
+            raise serializers.ValidationError('Attachment exceeds 30 MB limit')
+        # Validate file type by content_type when possible, otherwise by file extension
+        allowed_mimetypes = ('image/jpeg', 'image/png', 'application/pdf')
+        allowed_exts = ('.jpg', '.jpeg', '.png', '.pdf')
+        content_type = getattr(value, 'content_type', None)
+        filename = getattr(value, 'name', '') or ''
+        lower_name = filename.lower()
+        if content_type:
+            if content_type not in allowed_mimetypes:
+                raise serializers.ValidationError('Unsupported attachment type. Allowed: JPG, PNG, PDF')
+        else:
+            # Fallback to extension check
+            if not any(lower_name.endswith(ext) for ext in allowed_exts):
+                raise serializers.ValidationError('Unsupported attachment type. Allowed: JPG, PNG, PDF')
+        return value
+
+
 class CounsellorBlockedTimeSerializer(serializers.ModelSerializer):
     """Serializer for counsellor blocked time off."""
     counsellor_username = serializers.CharField(source='counsellor.username', read_only=True)

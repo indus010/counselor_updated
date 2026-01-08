@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:common/widgets/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:common/api/api_client.dart' hide SessionType;
 import '../models/session.dart';
 import 'dart:async';
@@ -61,6 +62,9 @@ class _SessionScreenState extends State<SessionScreen> {
     // POST /api/sessions/{id}/start
     _startTimer();
 
+    // Persist active session so the counsellor can rejoin after refresh
+    _persistActiveSession(_session.id);
+
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Session started')));
@@ -114,13 +118,17 @@ class _SessionScreenState extends State<SessionScreen> {
     // POST /api/sessions/{id}/end
     try {
       // Update session risk level and notes before ending
-      final sessionId = int.tryParse(_session.id.toString()) ?? _session.id as int;
-      if (_selectedRisk != _session.riskLevel || _notesController.text.trim().isNotEmpty) {
+      final sessionId =
+          int.tryParse(_session.id.toString()) ?? _session.id as int;
+      if (_selectedRisk != _session.riskLevel ||
+          _notesController.text.trim().isNotEmpty) {
         try {
           await _api.updateSession(
             sessionId,
             riskLevel: _selectedRisk.name,
-            notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+            notes: _notesController.text.trim().isEmpty
+                ? null
+                : _notesController.text.trim(),
           );
         } catch (e) {
           print('Error updating session before ending: $e');
@@ -133,7 +141,7 @@ class _SessionScreenState extends State<SessionScreen> {
       print('Session ended successfully: $response');
 
       if (!mounted) return;
-      
+
       setState(() {
         _session = Session(
           id: _session.id,
@@ -155,13 +163,16 @@ class _SessionScreenState extends State<SessionScreen> {
       });
 
       _showSessionSummaryDialog(response);
+      // Clear persisted active session
+      _clearPersistedActiveSession();
     } catch (e) {
       print('Error ending session: $e');
       if (!mounted) return;
       // Handle "already completed" error gracefully - treat as success
       final errorMessage = e.toString().toLowerCase();
-      if (errorMessage.contains('cannot be ended') && 
-          (errorMessage.contains('completed') || errorMessage.contains('already'))) {
+      if (errorMessage.contains('cannot be ended') &&
+          (errorMessage.contains('completed') ||
+              errorMessage.contains('already'))) {
         // Session is already completed, which is the desired state - treat as success
         print('✅ Session already completed - treating as success');
         // Update UI to show completed status without showing error
@@ -191,9 +202,29 @@ class _SessionScreenState extends State<SessionScreen> {
     }
   }
 
+  // Persist active session id to SharedPreferences
+  Future<void> _persistActiveSession(dynamic sessionId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+          'counsellor_active_session_id', sessionId.toString());
+    } catch (e) {
+      print('Failed to persist active session: $e');
+    }
+  }
+
+  Future<void> _clearPersistedActiveSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('counsellor_active_session_id');
+    } catch (e) {
+      print('Failed to clear persisted active session: $e');
+    }
+  }
+
   void _showSessionSummaryDialog([Map<String, dynamic>? endResponse]) {
     final billingInfo = endResponse?['billing'] as Map<String, dynamic>?;
-    
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -474,8 +505,7 @@ class _SessionScreenState extends State<SessionScreen> {
                         hintText: 'Enter private notes about this session...',
                       ),
                       maxLines: 6,
-                      enabled:
-                          _isSessionActive ||
+                      enabled: _isSessionActive ||
                           _session.status == SessionStatus.scheduled,
                     ),
                     if (_isSessionActive ||
@@ -516,8 +546,7 @@ class _SessionScreenState extends State<SessionScreen> {
                         title: Text(risk.name.toUpperCase()),
                         value: risk,
                         groupValue: _selectedRisk,
-                        onChanged:
-                            _isSessionActive ||
+                        onChanged: _isSessionActive ||
                                 _session.status == SessionStatus.scheduled
                             ? (value) {
                                 setState(() {
@@ -689,7 +718,8 @@ class _SessionScreenState extends State<SessionScreen> {
             onPressed: () {
               // POST /api/incidents
               Navigator.pop(context);
-              showSuccessSnackBar(context, 'Incident report created. Authorities notified.');
+              showSuccessSnackBar(
+                  context, 'Incident report created. Authorities notified.');
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
@@ -732,7 +762,8 @@ class _SessionScreenState extends State<SessionScreen> {
             onPressed: () {
               // POST /api/consults
               Navigator.pop(context);
-              showSuccessSnackBar(context, 'Medical consultation request sent to licensed doctor');
+              showSuccessSnackBar(context,
+                  'Medical consultation request sent to licensed doctor');
             },
             child: const Text('Send Request'),
           ),

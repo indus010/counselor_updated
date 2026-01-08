@@ -15,7 +15,10 @@ import 'availability_screen.dart';
 import 'client_records_screen.dart';
 import 'performance_screen.dart';
 import 'login_screen.dart';
+import 'support_form_screen.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 class CounselorDashboard extends StatefulWidget {
   const CounselorDashboard({super.key});
@@ -37,32 +40,123 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
   int _pendingSessions = 0; // NEW: pending sessions count
   Map<String, dynamic>? _nextClientInfo;
   List<Map<String, dynamic>> _queuedChatsList = [];
+  List<Map<String, dynamic>> _queuedCallsList = [];
   Timer? _refreshTimer;
+  bool _isLoadingData = false; // guard to prevent concurrent loads
+  bool _isRefreshingQueued = false; // guard for queued-only refresh
+  WebSocketChannel? _counselorChannel;
+  StreamSubscription? _counselorSubscription;
+  bool _counselorWsConnected = false;
+  bool _queuedHighlight =
+      false; // show brief highlight when queued calls increment
 
   @override
   void initState() {
     super.initState();
     _loadData();
-    // Auto-refresh every 30 seconds for real-time updates
-    // Ensures counsellor sees new sessions, chats, and calls immediately
-    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
-      if (mounted) {
-        _loadData();
-      }
-    });
+    // Open a lightweight counselor WebSocket to receive queued notifications
+    _connectCounselorWebSocket();
+    // NOTE: Automatic periodic refresh disabled by default to avoid
+    // unnecessary reloads right after login. Use manual pull-to-refresh
+    // or explicit navigation actions to refresh the dashboard.
   }
 
   @override
   void dispose() {
+    _counselorSubscription?.cancel();
+    _counselorChannel?.sink.close();
     _refreshTimer?.cancel();
     super.dispose();
   }
 
+  void _connectCounselorWebSocket() async {
+    try {
+      final channel = await _api.connectCounselorWebSocket();
+      _counselorChannel = channel;
+
+      _counselorSubscription = channel.stream.listen((message) {
+        try {
+          final data = json.decode(message as String) as Map<String, dynamic>;
+          if (data['type'] == 'incoming_call') {
+            // Update queued calls count immediately and show highlight for 3s
+            setState(() {
+              _queuedCallsCount = (_queuedCallsCount ?? 0) + 1;
+              _queuedHighlight = true;
+            });
+            // Remove highlight after 3 seconds
+            Future.delayed(const Duration(seconds: 3), () {
+              if (mounted) {
+                setState(() {
+                  _queuedHighlight = false;
+                });
+              }
+            });
+          } else if (data['type'] == 'chat_status_update') {
+            // Optionally handle incoming queued chat activation notifications
+            // Increment queuedChats if appropriate
+            // Example: show a brief highlight or update counts
+            // Left intentionally minimal to avoid double-counting with API
+          } else if (data['type'] == 'session_created') {
+            // A new session was created by a user. Refresh dashboard/appointments so
+            // calendar and upcoming sessions reflect the new session immediately.
+            try {
+              final int? targetCounsellorId = data['counsellor_id'] is int
+                  ? data['counsellor_id'] as int
+                  : (data['counsellor_id'] is String
+                      ? int.tryParse(data['counsellor_id'])
+                      : null);
+
+              // If event is targeted to a specific counsellor, only refresh if it matches.
+              if (targetCounsellorId == null ||
+                  (counselor != null &&
+                      int.tryParse(counselor!.id) == targetCounsellorId)) {
+                // Debounce or simply reload data; _loadData has internal guard.
+                _loadData();
+              }
+            } catch (e) {
+              // Ignore errors from event handling
+            }
+          }
+        } catch (e) {
+          // Ignore JSON parse errors
+        }
+      }, onDone: () {
+        _counselorWsConnected = false;
+      }, onError: (err) {
+        _counselorWsConnected = false;
+      });
+
+      setState(() {
+        _counselorWsConnected = true;
+      });
+    } catch (e) {
+      // Couldn't connect - keep dashboard functional and fallback to manual refresh
+      if (mounted) {
+        setState(() {
+          _counselorWsConnected = false;
+        });
+      }
+    }
+  }
+
   Future<void> _loadData() async {
-    setState(() {
-      _loading = true;
+    // Prevent concurrent executions which can cause repeated rebuilds
+    if (_isLoadingData) {
+      // Debug: another load in progress, skip
+      // print('[Dashboard] _loadData skipped - already loading');
+      return;
+    }
+
+    _isLoadingData = true;
+    if (!_loading) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    } else {
+      // If already showing loading, just clear error without extra rebuild
       _error = null;
-    });
+    }
 
     try {
       // Load counselor profile
@@ -100,6 +194,8 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
         print('[Dashboard] Fetching queued calls from API...');
         final queuedCallsData = await _api.getQueuedCalls();
         queuedCallsCount = queuedCallsData.length;
+        // store detailed list for queued calls view if needed
+        _queuedCallsList = List<Map<String, dynamic>>.from(queuedCallsData);
         print(
             '[Dashboard] Queued calls loaded successfully: $queuedCallsCount');
       } catch (e, stackTrace) {
@@ -159,6 +255,8 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
       queuedChats = queuedChatsData.length;
       _queuedChatsList = queuedChatsData;
       _queuedCallsCount = queuedCallsCount;
+      // ensure queued calls list is consistent
+      _queuedCallsList = _queuedCallsList;
       _pendingSessions =
           pendingSessionsCount; // NEW: update pending sessions count
       print(
@@ -199,18 +297,67 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
       setState(() {
         _loading = false;
       });
+      _isLoadingData = false;
     } on ApiClientException catch (e) {
       if (!mounted) return;
+      _isLoadingData = false;
       setState(() {
         _loading = false;
         _error = e.message;
       });
     } catch (e) {
       if (!mounted) return;
+      _isLoadingData = false;
       setState(() {
         _loading = false;
         _error = 'Failed to load data: $e';
       });
+    }
+  }
+
+  /// Refresh only the queued chats and calls (do not reload the full dashboard)
+  Future<void> _refreshQueued() async {
+    if (_isRefreshingQueued) return;
+    setState(() {
+      _isRefreshingQueued = true;
+    });
+
+    final start = DateTime.now();
+    try {
+      // Run both requests in parallel
+      final results =
+          await Future.wait([_api.getQueuedChats(), _api.getQueuedCalls()]);
+      final queuedChatsData = results[0] as List<dynamic>;
+      final queuedCallsData = results[1] as List<dynamic>;
+
+      // Ensure the spinner is visible for at least 3 seconds
+      final elapsed = DateTime.now().difference(start);
+      final minDuration = const Duration(seconds: 3);
+      if (elapsed < minDuration) {
+        await Future.delayed(minDuration - elapsed);
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        queuedChats = queuedChatsData.length;
+        _queuedChatsList = List<Map<String, dynamic>>.from(queuedChatsData);
+        _queuedCallsCount = queuedCallsData.length;
+        _queuedCallsList = List<Map<String, dynamic>>.from(queuedCallsData);
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('Failed to refresh queued items: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRefreshingQueued = false;
+        });
+      }
     }
   }
 
@@ -317,8 +464,7 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) =>
-                        const ProfileSetupScreen(),
+                    builder: (context) => const ProfileSetupScreen(),
                   ),
                 );
               } else if (value == 'logout') {
@@ -365,9 +511,7 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
                 _buildWelcomeCard(),
                 const SizedBox(height: 16),
 
-                // Performance Metrics Banner
-                _buildPerformanceBanner(),
-                const SizedBox(height: 16),
+                // Performance Metrics Banner removed per request
 
                 // Client Quick Info - Show for next upcoming session or queued chat
                 if (_nextClientInfo != null)
@@ -462,19 +606,38 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
                               fontSize: Responsive.heading2(context),
                             ),
                       ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const QueuedChatsScreen(),
-                            ),
-                          ).then((_) {
-                            // Refresh data when returning
-                            _loadData();
-                          });
-                        },
-                        child: const Text('View All'),
+                      Row(
+                        children: [
+                          // Queued-only refresh button
+                          IconButton(
+                            tooltip: 'Refresh queued items',
+                            icon: _isRefreshingQueued
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.refresh),
+                            onPressed:
+                                _isRefreshingQueued ? null : _refreshQueued,
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const QueuedChatsScreen(),
+                                ),
+                              ).then((_) {
+                                // Refresh data when returning
+                                _loadData();
+                              });
+                            },
+                            child: const Text('View All'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -658,7 +821,8 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
     final totalSessions = _stats?['total_sessions'] ?? 0;
     // Get rating from stats first, fallback to counselor profile
     // Safely parse average_rating - it might be a String from API
-    final avgRatingValue = _stats?['average_rating'] ?? counselor?.rating ?? 0.0;
+    final avgRatingValue =
+        _stats?['average_rating'] ?? counselor?.rating ?? 0.0;
     final averageRating = _parseDouble(avgRatingValue);
     final totalRatings = _stats?['total_reviews'] ?? 0;
 
@@ -777,7 +941,8 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const AppointmentsScreen(initialFilter: 'today'),
+                  builder: (context) =>
+                      const AppointmentsScreen(initialFilter: 'today'),
                 ),
               ).then((_) {
                 // Refresh data when returning
@@ -810,7 +975,12 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
             borderRadius: BorderRadius.circular(12),
             child: _buildStatCard(
               'Queued Chats',
-              '$queuedChats',
+              _isRefreshingQueued
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : '$queuedChats',
               Icons.chat_bubble_outline,
               Colors.purple,
             ),
@@ -833,7 +1003,36 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
             borderRadius: BorderRadius.circular(12),
             child: _buildStatCard(
               'Queued Calls',
-              '${_queuedCallsCount ?? 0}',
+              _isRefreshingQueued
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : (_queuedHighlight
+                      ? AnimatedContainer(
+                          duration: const Duration(milliseconds: 400),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 6, horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.red.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '${_queuedCallsCount ?? 0}',
+                            style: TextStyle(
+                              fontSize: Responsive.isMobile(context) ? 20 : 24,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.red[800],
+                            ),
+                          ),
+                        )
+                      : Text(
+                          '${_queuedCallsCount ?? 0}',
+                          style: TextStyle(
+                            fontSize: Responsive.isMobile(context) ? 20 : 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        )),
               Icons.phone_outlined,
               Colors.red,
             ),
@@ -846,7 +1045,8 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const AppointmentsScreen(initialFilter: 'pending'),
+                  builder: (context) =>
+                      const AppointmentsScreen(initialFilter: 'pending'),
                 ),
               ).then((_) {
                 // Refresh data when returning
@@ -868,7 +1068,7 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
 
   Widget _buildStatCard(
     String title,
-    String value,
+    dynamic value,
     IconData icon,
     Color color,
   ) {
@@ -887,13 +1087,15 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
             const SizedBox(height: 6),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                style: TextStyle(
-                  fontSize: Responsive.isMobile(context) ? 20 : 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              child: value is Widget
+                  ? value
+                  : Text(
+                      value?.toString() ?? '',
+                      style: TextStyle(
+                        fontSize: Responsive.isMobile(context) ? 20 : 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
             ),
             const SizedBox(height: 4),
             Text(
@@ -916,10 +1118,11 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
     return GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 3, // Always 3 columns for mobile-first design
-      mainAxisSpacing: 6,
-      crossAxisSpacing: 6,
-      childAspectRatio: Responsive.isMobile(context) ? 1.4 : 1.6,
+      // Use 2 columns so quick actions display as 2x2 grid (2 per row)
+      crossAxisCount: 2,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: Responsive.isMobile(context) ? 1.8 : 2.2,
       children: [
         _buildActionButton(
           'Manage\nSchedule',
@@ -942,17 +1145,7 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
             ),
           );
         }),
-        _buildActionButton('Block\nTime Off', Icons.event_busy, Colors.red, () {
-          _showBlockTimeDialog();
-        }),
-        _buildActionButton('My\nProfile', Icons.person, Colors.purple, () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const ProfileSetupScreen(),
-            ),
-          );
-        }),
+        // Removed: Block Time Off and My Profile buttons per request
         _buildActionButton('Performance', Icons.analytics, Colors.orange, () {
           Navigator.push(
             context,
@@ -960,7 +1153,13 @@ class _CounselorDashboardState extends State<CounselorDashboard> {
           );
         }),
         _buildActionButton('Support', Icons.help_outline, Colors.teal, () {
-          // Show support dialog
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const SupportFormScreen()),
+          ).then((_) {
+            // Optionally refresh dashboard after creating a ticket
+            _loadData();
+          });
         }),
       ],
     );

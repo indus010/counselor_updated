@@ -14,6 +14,8 @@ from rest_framework.views import APIView
 from ..models import Call
 from ..serializers import CallSerializer, CallAcceptSerializer
 from ..utils.turn_credentials import get_turn_configuration
+from channels.layers import get_channel_layer
+from asgiref.sync import async_to_sync
 
 logger = logging.getLogger(__name__)
 
@@ -257,6 +259,25 @@ class CallCreateView(APIView):
                     )
             except Exception as e:
                 logger.warning(f"Failed to send push notification for queued call: {e}")
+
+        # Notify any connected counsellor clients via WebSocket (counselor_queue group)
+        try:
+            channel_layer = get_channel_layer()
+            async_to_sync(channel_layer.group_send)(
+                "counselor_queue",
+                {
+                    "type": "incoming_call",
+                    "call_id": int(call.id),
+                    "user_id": request.user.id,
+                    "user_username": request.user.username,
+                    "call_type": call_type,
+                    "counsellor_id": call.counsellor.id if call.counsellor else None,
+                    "doctor_id": call.doctor.id if call.doctor else None,
+                }
+            )
+            logger.info("WS BROADCAST: Incoming call broadcast sent to counselor_queue: call_id=%s", call.id)
+        except Exception as e:
+            logger.warning("WS BROADCAST: Failed to broadcast incoming call to counselor_queue: %s", e)
         
         # Get WebSocket URL dynamically
         request_scheme = "wss" if request.is_secure() else "ws"

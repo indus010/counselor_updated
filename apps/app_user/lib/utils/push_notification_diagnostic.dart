@@ -1,6 +1,7 @@
 /// Diagnostic tool for push notifications in Flutter app
 /// Add this to your app to check notification setup
 library;
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:common/services/notification_service.dart';
@@ -9,12 +10,12 @@ import 'package:common/api/api_client.dart';
 class PushNotificationDiagnostic {
   static Future<Map<String, dynamic>> runDiagnostic() async {
     final results = <String, dynamic>{};
-    
+
     print('=' * 80);
     print('PUSH NOTIFICATION DIAGNOSTIC');
     print('=' * 80);
     print('');
-    
+
     // 1. Check Firebase Messaging
     print('1. FIREBASE MESSAGING');
     print('-' * 80);
@@ -22,7 +23,7 @@ class PushNotificationDiagnostic {
       final fcm = FirebaseMessaging.instance;
       results['firebase_messaging'] = 'available';
       print('✅ Firebase Messaging available');
-      
+
       // Check token
       try {
         final token = await fcm.getToken();
@@ -44,7 +45,7 @@ class PushNotificationDiagnostic {
       print('❌ Firebase Messaging error: $e');
     }
     print('');
-    
+
     // 2. Check Notification Permissions
     print('2. NOTIFICATION PERMISSIONS');
     print('-' * 80);
@@ -52,7 +53,7 @@ class PushNotificationDiagnostic {
       final fcm = FirebaseMessaging.instance;
       final settings = await fcm.getNotificationSettings();
       results['permission_status'] = settings.authorizationStatus.toString();
-      
+
       switch (settings.authorizationStatus) {
         case AuthorizationStatus.authorized:
           print('✅ Notifications authorized');
@@ -72,7 +73,7 @@ class PushNotificationDiagnostic {
       print('❌ Error checking permissions: $e');
     }
     print('');
-    
+
     // 3. Check Local Notifications
     print('3. LOCAL NOTIFICATIONS');
     print('-' * 80);
@@ -84,7 +85,7 @@ class PushNotificationDiagnostic {
         android: androidInit,
         iOS: iosInit,
       );
-      
+
       final initialized = await plugin.initialize(initSettings);
       if (initialized == true) {
         results['local_notifications'] = 'initialized';
@@ -99,7 +100,7 @@ class PushNotificationDiagnostic {
       print('❌ Local notifications error: $e');
     }
     print('');
-    
+
     // 4. Check Notification Service
     print('4. NOTIFICATION SERVICE');
     print('-' * 80);
@@ -107,13 +108,14 @@ class PushNotificationDiagnostic {
       final service = NotificationService();
       results['notification_service'] = 'available';
       print('✅ NotificationService available');
-      
+
       // Try to initialize (might fail if Firebase not set up)
       try {
-        await service.initialize(onNotificationTap: (payload) {
-          // Handle notification tap during diagnostic run
-          print('🔔 Notification tapped: $payload');
-        });
+        // Some platform-specific implementations accept a callback named
+        // `onNotificationTap` while others use the parameter only. To keep
+        // this diagnostic robust across platforms we call initialize without
+        // the named parameter and rely on platform behavior.
+        await service.initialize();
         results['notification_service_initialized'] = true;
         print('✅ NotificationService initialized');
       } catch (e) {
@@ -127,7 +129,7 @@ class PushNotificationDiagnostic {
       print('❌ NotificationService error: $e');
     }
     print('');
-    
+
     // 5. Check API Client
     print('5. API CLIENT');
     print('-' * 80);
@@ -142,7 +144,7 @@ class PushNotificationDiagnostic {
       print('❌ ApiClient error: $e');
     }
     print('');
-    
+
     // 6. Check Notification Channel
     print('6. NOTIFICATION CHANNEL');
     print('-' * 80);
@@ -151,18 +153,20 @@ class PushNotificationDiagnostic {
     print('✅ Channel ID: $channelId');
     print('   (Should match backend Firebase config)');
     print('');
-    
+
     print('=' * 80);
     print('DIAGNOSTIC COMPLETE');
     print('=' * 80);
     print('');
     print('SUMMARY:');
     print('  Device Token: ${results['device_token'] != null ? "✅" : "❌"}');
-    print('  Permissions: ${results['permission_status']?.toString().contains('authorized') == true ? "✅" : "❌"}');
-    print('  Local Notifications: ${results['local_notifications'] == 'initialized' ? "✅" : "❌"}');
-    print('  Notification Service: ${results['notification_service_initialized'] == true ? "✅" : "❌"}');
-    
+    print(
+        '  Permissions: ${results['permission_status']?.toString().contains('authorized') == true ? "✅" : "❌"}');
+    print(
+        '  Local Notifications: ${results['local_notifications'] == 'initialized' ? "✅" : "❌"}');
+    print(
+        '  Notification Service: ${results['notification_service_initialized'] == true ? "✅" : "❌"}');
+
     return results;
   }
 }
-

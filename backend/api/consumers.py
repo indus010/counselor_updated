@@ -427,6 +427,64 @@ class ChatConsumer(AsyncWebsocketConsumer):
             self.channel_name, event["chat_id"], event["new_status"]
         )
 
+    async def incoming_call(self, event: Dict[str, Any]) -> None:
+        """Handler to deliver incoming call notifications to counselors listening on counselor_queue.
+
+        Event payload expected fields:
+          - call_id
+          - user_id
+          - user_username
+          - call_type
+          - counsellor_id
+          - doctor_id
+        """
+        try:
+            payload = {
+                "type": "incoming_call",
+                "call_id": event.get("call_id"),
+                "user_id": event.get("user_id"),
+                "user_username": event.get("user_username"),
+                "call_type": event.get("call_type"),
+                "counsellor_id": event.get("counsellor_id"),
+                "doctor_id": event.get("doctor_id"),
+            }
+            await self.send(text_data=json.dumps(payload))
+            logger.info(
+                "WS DELIVER: Incoming call sent to counselor channel %s: call_id=%s, from=%s",
+                self.channel_name, event.get("call_id"), event.get("user_username")
+            )
+        except Exception as e:
+            logger.error("WS DELIVER: Failed to deliver incoming_call event to channel %s: %s", self.channel_name, e, exc_info=True)
+
+    async def session_created(self, event: Dict[str, Any]) -> None:
+        """Handler to deliver session creation notifications to counselors listening on counselor_queue.
+
+        Expected event payload fields:
+          - session_id
+          - user_id
+          - user_username
+          - counsellor_id
+          - title
+          - start_time
+        """
+        try:
+            payload = {
+                "type": "session_created",
+                "session_id": event.get("session_id"),
+                "user_id": event.get("user_id"),
+                "user_username": event.get("user_username"),
+                "counsellor_id": event.get("counsellor_id"),
+                "title": event.get("title"),
+                "start_time": event.get("start_time"),
+            }
+            await self.send(text_data=json.dumps(payload))
+            logger.info(
+                "WS DELIVER: session_created sent to channel %s: session_id=%s, user=%s",
+                self.channel_name, event.get("session_id"), event.get("user_username")
+            )
+        except Exception as e:
+            logger.error("WS DELIVER: Failed to send session_created to channel %s: %s", self.channel_name, e, exc_info=True)
+
     @database_sync_to_async
     def get_chat_and_check_access(self, user: User, chat_id: str) -> Optional[Tuple[Chat, bool]]:
         """
@@ -490,6 +548,69 @@ class ChatConsumer(AsyncWebsocketConsumer):
         except Exception as e:  # noqa: BLE001  # type: ignore[assignment]
             logger.error("get_chat_and_check_access: Error checking access for chat %s: %s", chat_id, e, exc_info=True)
             return None
+
+
+class CounselorConsumer(AsyncWebsocketConsumer):
+    """Lightweight WebSocket consumer for counsellor presence and notifications.
+
+    This consumer simply authenticates the user, verifies they are a counsellor
+    (has a `counsellorprofile`), and joins the shared `counselor_queue` group so
+    they receive queued chat/call notifications without opening a specific chat.
+    """
+
+    async def connect(self) -> None:
+        self.user = self.scope.get('user')
+        client = self.scope.get('client')
+        client_info = client[0] if client and isinstance(client, (list, tuple)) and len(client) > 0 else 'unknown'
+
+        logger.info("WS CONNECT (counselor): attempt user=%s, remote=%s, channel=%s",
+                    getattr(self.user, 'username', 'anonymous'), client_info, self.channel_name)
+
+        # Require authentication
+        if not getattr(self.user, 'is_authenticated', False):
+            logger.warning("WS CONNECT (counselor): rejected unauthenticated user, channel=%s", self.channel_name)
+            await self.close()
+            return
+
+        # Verify user is a counsellor
+        try:
+            is_counselor = hasattr(self.user, 'counsellorprofile')
+        except Exception:
+            is_counselor = False
+
+        if not is_counselor:
+            logger.warning("WS CONNECT (counselor): user %s is not a counsellor, closing", self.user.username)
+            await self.close()
+            return
+
+        # Join counselor_queue group
+        await self.channel_layer.group_add("counselor_queue", self.channel_name)
+        await self.accept()
+        logger.info("WS CONNECT (counselor): user %s joined counselor_queue (channel=%s)", self.user.username, self.channel_name)
+
+    async def disconnect(self, close_code: int) -> None:
+        try:
+            await self.channel_layer.group_discard("counselor_queue", self.channel_name)
+        except Exception:
+            pass
+        logger.info("WS DISCONNECT (counselor): channel=%s, close_code=%s", self.channel_name, close_code)
+
+    async def incoming_call(self, event: Dict[str, Any]) -> None:
+        """Forward incoming_call events to the connected counselor client."""
+        try:
+            payload = {
+                "type": "incoming_call",
+                "call_id": event.get("call_id"),
+                "user_id": event.get("user_id"),
+                "user_username": event.get("user_username"),
+                "call_type": event.get("call_type"),
+                "counsellor_id": event.get("counsellor_id"),
+                "doctor_id": event.get("doctor_id"),
+            }
+            await self.send(text_data=json.dumps(payload))
+            logger.info("WS DELIVER (counselor): incoming_call delivered to channel %s: call_id=%s", self.channel_name, event.get("call_id"))
+        except Exception as e:
+            logger.error("WS DELIVER (counselor): failed to send incoming_call to channel %s: %s", self.channel_name, e, exc_info=True)
 
     @database_sync_to_async
     def save_message(self, text: str, client_message_id: Optional[str] = None) -> Optional[Tuple[ChatMessage, bool]]:

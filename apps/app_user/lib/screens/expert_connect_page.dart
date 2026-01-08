@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 class ExpertConnectPage extends StatefulWidget {
   const ExpertConnectPage({super.key});
@@ -8,56 +11,15 @@ class ExpertConnectPage extends StatefulWidget {
 }
 
 class _ExpertConnectPageState extends State<ExpertConnectPage> {
-  final List<Counsellor> _counsellors = const [
-    Counsellor(
-      name: 'Dr. Aisha Khan',
-      expertise: ['Stress', 'Anxiety'],
-      rating: 4.8,
-      languages: ['English', 'Hindi'],
-      tagline: 'Helping you find calm and clarity.',
-      isAvailableNow: true,
-    ),
-    Counsellor(
-      name: 'Rahul Mehta',
-      expertise: ['Career', 'Relationship'],
-      rating: 4.5,
-      languages: ['English', 'Hindi'],
-      tagline: 'Guiding you through life’s big decisions.',
-      isAvailableNow: false,
-    ),
-    Counsellor(
-      name: 'Sofia Fernandez',
-      expertise: ['Depression', 'Stress'],
-      rating: 4.9,
-      languages: ['English'],
-      tagline: 'Compassionate support for brighter days.',
-      isAvailableNow: true,
-    ),
-    Counsellor(
-      name: 'Ananya Rao',
-      expertise: ['Anxiety', 'Relationship'],
-      rating: 4.2,
-      languages: ['English', 'Telugu'],
-      tagline: 'Empowering you to thrive emotionally.',
-      isAvailableNow: true,
-    ),
-    Counsellor(
-      name: 'Vijay Patel',
-      expertise: ['Stress', 'Career'],
-      rating: 4.0,
-      languages: ['Hindi', 'English'],
-      tagline: 'Practical tools to manage stress and grow.',
-      isAvailableNow: false,
-    ),
-    Counsellor(
-      name: 'Dr. Meera Iyer',
-      expertise: ['Depression', 'Anxiety'],
-      rating: 5.0,
-      languages: ['English', 'Hindi', 'Telugu'],
-      tagline: 'Personalized care for your mental wellness.',
-      isAvailableNow: true,
-    ),
-  ];
+  List<Counsellor> _counsellors = [];
+  bool _isLoadingCounsellors = true;
+  String? _loadError;
+
+  // Default backend API base; can be overridden with --dart-define=BACKEND_BASE_URL
+  static const String _backendBaseUrl = String.fromEnvironment(
+    'BACKEND_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8000/api',
+  );
 
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
@@ -97,17 +59,14 @@ class _ExpertConnectPageState extends State<ExpertConnectPage> {
     final double? minRating = _minRatingFromSelection();
 
     return _counsellors.where((counsellor) {
-      final bool matchesSearch =
-          _searchQuery.isEmpty ||
-              counsellor.name.toLowerCase().contains(_searchQuery.toLowerCase());
-      final bool matchesExpertise =
-          _selectedExpertise == null ||
-              counsellor.expertise.contains(_selectedExpertise);
+      final bool matchesSearch = _searchQuery.isEmpty ||
+          counsellor.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      final bool matchesExpertise = _selectedExpertise == null ||
+          counsellor.expertise.contains(_selectedExpertise);
       final bool matchesRating =
           minRating == null || counsellor.rating >= minRating;
-      final bool matchesLanguage =
-          _selectedLanguage == null ||
-              counsellor.languages.contains(_selectedLanguage);
+      final bool matchesLanguage = _selectedLanguage == null ||
+          counsellor.languages.contains(_selectedLanguage);
       final bool matchesAvailability =
           !_availableNowOnly || counsellor.isAvailableNow;
 
@@ -126,13 +85,118 @@ class _ExpertConnectPageState extends State<ExpertConnectPage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _fetchCounsellors();
+  }
+
+  Future<void> _fetchCounsellors() async {
+    setState(() {
+      _isLoadingCounsellors = true;
+      _loadError = null;
+    });
+
+    final url = '$_backendBaseUrl/legacy/expert-connect/';
+
+    try {
+      final resp = await http.get(Uri.parse(url));
+      if (resp.statusCode == 200) {
+        final Map<String, dynamic> body = json.decode(resp.body);
+        final List<dynamic> items = body['counsellors'] ?? [];
+        final List<Counsellor> parsed = items.map((e) {
+          // Support two shapes: legacy simple shape, and admin-style shape
+          if (e is Map<String, dynamic>) {
+            if (e.containsKey('user')) {
+              // Admin-style object from AdminCounsellorListView
+              final user = e['user'] as Map<String, dynamic>? ?? {};
+              final name = (user['full_name'] as String?) ??
+                  (user['username'] as String?) ??
+                  'Counsellor';
+              final expertise = <String>[];
+              if (e['specialization'] != null) {
+                expertise.add(e['specialization'] as String);
+              }
+              final rating =
+                  (e['rating'] is num) ? (e['rating'] as num).toDouble() : 0.0;
+              final languages = (e['languages'] as List<dynamic>?)
+                      ?.map((x) => x.toString())
+                      .toList() ??
+                  [];
+              final tagline = (e['bio'] as String?) ?? '';
+              final isAvailable = (e['is_available'] == true);
+              return Counsellor(
+                name: name,
+                expertise: expertise.isNotEmpty ? expertise : ['General'],
+                rating: rating,
+                languages: languages,
+                tagline: tagline,
+                isAvailableNow: isAvailable,
+              );
+            }
+
+            // Legacy shape
+            final name = (e['name'] as String?) ?? 'Counsellor';
+            final expertise = (e['expertise'] as List<dynamic>?)
+                    ?.map((x) => x.toString())
+                    .toList() ??
+                ['General'];
+            final rating =
+                (e['rating'] is num) ? (e['rating'] as num).toDouble() : 0.0;
+            final languages = (e['languages'] as List<dynamic>?)
+                    ?.map((x) => x.toString())
+                    .toList() ??
+                [];
+            final tagline = (e['tagline'] as String?) ?? '';
+            final isAvailable =
+                (e['is_available_now'] == true) || (e['is_available'] == true);
+            return Counsellor(
+              name: name,
+              expertise: expertise,
+              rating: rating,
+              languages: languages,
+              tagline: tagline,
+              isAvailableNow: isAvailable,
+            );
+          }
+
+          // Fallback empty counsellor
+          return Counsellor(
+            name: 'Counsellor',
+            expertise: ['General'],
+            rating: 0.0,
+            languages: [],
+            tagline: '',
+            isAvailableNow: false,
+          );
+        }).toList();
+
+        setState(() {
+          _counsellors = parsed;
+        });
+      } else {
+        setState(() {
+          _loadError = 'Failed to load counsellors (status ${resp.statusCode})';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _loadError = 'Failed to load counsellors: $e';
+      });
+    } finally {
+      setState(() => _isLoadingCounsellors = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF4FBFB),
       appBar: AppBar(
         backgroundColor: Color(0xFF7E57C2),
-        title: const Text('Expert Connect', style: TextStyle(color: Colors.white),),
-        
+        title: const Text(
+          'Expert Connect',
+          style: TextStyle(color: Colors.white),
+        ),
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -149,9 +213,9 @@ class _ExpertConnectPageState extends State<ExpertConnectPage> {
                     Text(
                       'Find counsellors who match your needs, expertise areas, and preferred language. Use the filters below to connect with the right professional for you.',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: const Color(0xFF0B4A4A),
-                        height: 1.4,
-                      ),
+                            color: const Color(0xFF0B4A4A),
+                            height: 1.4,
+                          ),
                     ),
                     const SizedBox(height: 24),
                     _buildFiltersCard(context),
@@ -159,15 +223,37 @@ class _ExpertConnectPageState extends State<ExpertConnectPage> {
                     Text(
                       'Counsellors',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: const Color(0xFF0B4A4A),
-                        fontWeight: FontWeight.w600,
-                      ),
+                            color: const Color(0xFF0B4A4A),
+                            fontWeight: FontWeight.w600,
+                          ),
                     ),
                     const SizedBox(height: 16),
-                    _FilteredCounsellorList(
-                      counsellors: _filteredCounsellors,
-                      onConnect: _handleConnect,
-                    ),
+                    if (_isLoadingCounsellors)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_loadError != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Column(
+                          children: [
+                            Text(_loadError!,
+                                style: const TextStyle(color: Colors.red)),
+                            const SizedBox(height: 12),
+                            TextButton.icon(
+                              onPressed: _fetchCounsellors,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      _FilteredCounsellorList(
+                        counsellors: _filteredCounsellors,
+                        onConnect: _handleConnect,
+                      ),
                   ],
                 ),
               ),
@@ -192,9 +278,9 @@ class _ExpertConnectPageState extends State<ExpertConnectPage> {
             Text(
               'Filters',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF0B4A4A),
-              ),
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF0B4A4A),
+                  ),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -340,10 +426,10 @@ class _ExpertConnectPageState extends State<ExpertConnectPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-             child: const Text(
-              'Done',
-              style: TextStyle(color: Colors.white),
-            ),
+              child: const Text(
+                'Done',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ],
         );
@@ -413,8 +499,8 @@ class _CounsellorCard extends StatelessWidget {
       shadowColor: Colors.black12,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
-            child: Column(
+        padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -439,11 +525,13 @@ class _CounsellorCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               counsellor.name,
-                              style: Theme.of(context).textTheme.titleMedium
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
                                   ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF0B4A4A),
-                              ),
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF0B4A4A),
+                                  ),
                             ),
                           ),
                           if (counsellor.isAvailableNow)
@@ -470,9 +558,9 @@ class _CounsellorCard extends StatelessWidget {
                       Text(
                         counsellor.expertise.join(' • '),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: const Color(0xFF117575),
-                          fontWeight: FontWeight.w600,
-                        ),
+                              color: const Color(0xFF117575),
+                              fontWeight: FontWeight.w600,
+                            ),
                       ),
                       const SizedBox(height: 8),
                       Row(

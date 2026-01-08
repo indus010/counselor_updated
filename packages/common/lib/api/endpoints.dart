@@ -27,6 +27,8 @@ class ApiEndpoints {
 
   // Support Groups
   static String get supportGroups => '$base/support-groups/';
+  // Support tickets
+  static String get support => '$base/support/';
 
   // Sessions
   static String get sessions => '$base/sessions/';
@@ -45,11 +47,11 @@ class ApiEndpoints {
   // Counselor/Doctor specific
   static String get counselorAppointments => '$base/counselor/appointments/';
   static String get counselorStats => '$base/counselor/stats/';
-  static String counselorAvailability(int id) => '$base/providers/$id/availability';
+  static String counselorAvailability(int id) =>
+      '$base/providers/$id/availability';
   static String sessionStart(int id) => '$base/sessions/$id/start';
   static String sessionEnd(int id) => '$base/sessions/$id/end';
   static String sessionNotes(int id) => '$base/sessions/$id/notes';
   static String sessionRisk(int id) => '$base/sessions/$id/risk';
   static String sessionEscalate(int id) => '$base/sessions/$id/escalate';
 }
-

@@ -6,8 +6,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:common/api/api_client.dart';
 import 'package:common/utils/app_logger.dart';
 import 'package:common/services/notification_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/counselor_dashboard.dart';
 import 'screens/login_screen.dart';
+import 'screens/session_screen.dart';
+import 'models/session.dart';
 
 // Global logger instance for app_counsellor
 final appLogger = AppLogger('COUNSELLOR_APP');
@@ -137,6 +140,105 @@ class _AuthWrapperState extends State<AuthWrapper> {
           _isAuthenticated = profile.isNotEmpty;
           _checking = false;
         });
+      }
+
+      // If authenticated, check for a persisted active session id for the counsellor
+      if (_isAuthenticated && mounted) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final saved = prefs.getString('counsellor_active_session_id');
+          if (saved != null && saved.isNotEmpty) {
+            final sid = int.tryParse(saved);
+            if (sid != null) {
+              try {
+                final sessionJson = await _api.fetchUpcomingSessionRaw(sid);
+                final status =
+                    (sessionJson['session_status'] as String?) ?? 'scheduled';
+
+                // Only navigate to session screen if still in progress or scheduled
+                if (status == 'in_progress' || status == 'scheduled') {
+                  // map backend naming/values to local model shape
+                  final typeStr =
+                      (sessionJson['session_type'] as String?) == 'one_on_one'
+                          ? 'voice'
+                          : 'chat';
+                  String statusStr = 'scheduled';
+                  switch (status) {
+                    case 'in_progress':
+                      statusStr = 'inProgress';
+                      break;
+                    case 'completed':
+                      statusStr = 'completed';
+                      break;
+                    case 'cancelled':
+                      statusStr = 'cancelled';
+                      break;
+                    case 'no_show':
+                      statusStr = 'noShow';
+                      break;
+                    case 'scheduled':
+                    default:
+                      statusStr = 'scheduled';
+                  }
+
+                  final mapped = <String, dynamic>{
+                    'id': sessionJson['id']?.toString(),
+                    'clientId': (sessionJson['user_id'] ?? sessionJson['user'])
+                        ?.toString(),
+                    'clientName': sessionJson['user_username'] ??
+                        sessionJson['user']?.toString() ??
+                        '',
+                    'clientPhoto': null,
+                    'counselorId': (sessionJson['counsellor_id'] ??
+                                sessionJson['counsellor'])
+                            ?.toString() ??
+                        '',
+                    // Session.fromJson expects camelCase ISO strings for datetimes
+                    'scheduledTime': sessionJson['start_time'],
+                    'startTime': sessionJson['actual_start_time'],
+                    'endTime': sessionJson['actual_end_time'],
+                    'type': typeStr,
+                    'status': statusStr,
+                    'notes': sessionJson['notes'] ?? '',
+                    'riskLevel': sessionJson['risk_level'] ?? 'none',
+                    'isEscalated':
+                        sessionJson['manual_flag'] == 'red' ? true : false,
+                    'durationMinutes': sessionJson['duration_minutes'] ?? 60,
+                  };
+
+                  // Convert map into Session instance using Session.fromJson
+                  // Navigation must happen after the current frame to ensure the
+                  // dashboard is mounted.
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    try {
+                      final sessionObj = Session.fromJson(mapped);
+                      Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => SessionScreen(session: sessionObj),
+                      ));
+                    } catch (e) {
+                      appLogger
+                          .warning('Failed to construct Session object: $e');
+                    }
+                  });
+                } else {
+                  // Session no longer joinable; clear persisted id
+                  await prefs.remove('counsellor_active_session_id');
+                }
+              } catch (e) {
+                appLogger.warning(
+                    'Failed to fetch persisted session from server: $e');
+                // Clear to avoid repeated failures
+                await prefs.remove('counsellor_active_session_id');
+              }
+            } else {
+              // Invalid id saved; clear it
+              await prefs.remove('counsellor_active_session_id');
+            }
+          }
+        } catch (e) {
+          appLogger.warning('Error while checking persisted session id: $e');
+        }
       }
     } catch (e) {
       appLogger.debug('Auth check failed (expected if not logged in): $e');

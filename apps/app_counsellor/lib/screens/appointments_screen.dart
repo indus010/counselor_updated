@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:common/api/api_client.dart' hide SessionType;
 import 'package:common/utils/time_utils.dart';
 import 'package:common/widgets/widgets.dart';
+import 'package:table_calendar/table_calendar.dart' as tc;
+import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/session.dart';
 import '../utils/responsive.dart';
 import '../main.dart';
@@ -27,6 +30,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   List<Session> _sessions = [];
   String? _error;
   Timer? _refreshTimer;
+  WebSocketChannel? _counselorChannel;
+  StreamSubscription? _counselorSubscription;
+  // Notifier used so open calendar dialog can react to session list updates
+  final ValueNotifier<int> _sessionsVersion = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -42,12 +49,36 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         _loadSessions();
       }
     });
+    // Also open a lightweight counselor WebSocket to receive immediate session updates
+    _connectCounselorWebSocket();
   }
 
   @override
   void dispose() {
+    _counselorSubscription?.cancel();
+    _counselorChannel?.sink.close();
     _refreshTimer?.cancel();
     super.dispose();
+  }
+
+  void _connectCounselorWebSocket() async {
+    try {
+      final channel = await _apiClient.connectCounselorWebSocket();
+      _counselorChannel = channel;
+      _counselorSubscription = channel.stream.listen((message) {
+        try {
+          final data = json.decode(message as String) as Map<String, dynamic>;
+          if (data['type'] == 'session_created') {
+            // Reload sessions - _loadSessions has an internal guard against concurrent calls
+            _loadSessions();
+          }
+        } catch (e) {
+          // Ignore parse errors
+        }
+      }, onDone: () {}, onError: (err) {});
+    } catch (e) {
+      // Ignore failure to connect - polling remains as fallback
+    }
   }
 
   Future<void> _loadSessions() async {
@@ -145,6 +176,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       setState(() {
         _sessions = sessions;
         _isLoading = false;
+        // bump notifier so calendar dialog (if open) refreshes
+        _sessionsVersion.value = _sessionsVersion.value + 1;
       });
     } catch (e) {
       appLogger.error('Error loading appointments: $e');
@@ -174,9 +207,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.calendar_today),
-            onPressed: () {
-              // Show calendar view (future enhancement)
-            },
+            onPressed: _openCalendar,
           ),
         ],
       ),
@@ -276,6 +307,168 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     ],
                   ),
                 ),
+    );
+  }
+
+  void _openCalendar() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        DateTime _focusedDay = DateTime.now();
+        DateTime? _selectedDay;
+
+        return StatefulBuilder(builder: (context, setState) {
+          return AlertDialog(
+            contentPadding: const EdgeInsets.all(8),
+            content: SizedBox(
+              width: MediaQuery.of(context).size.width * 0.9,
+              height: MediaQuery.of(context).size.height * 0.7,
+              child: Column(
+                children: [
+                  // Listen to _sessionsVersion so calendar updates when parent reloads sessions
+                  ValueListenableBuilder<int>(
+                    valueListenable: _sessionsVersion,
+                    builder: (context, _, __) {
+                      // Build events map from the latest _sessions
+                      final Map<DateTime, List<Session>> events = {};
+                      for (final s in _sessions) {
+                        final day = DateTime(s.scheduledTime.year,
+                            s.scheduledTime.month, s.scheduledTime.day);
+                        events.putIfAbsent(day, () => []).add(s);
+                      }
+
+                      return tc.TableCalendar(
+                        firstDay: DateTime.utc(2000, 1, 1),
+                        lastDay: DateTime.utc(2100, 12, 31),
+                        focusedDay: _focusedDay,
+                        selectedDayPredicate: (day) =>
+                            tc.isSameDay(_selectedDay, day),
+                        onDaySelected: (selectedDay, focusedDay) {
+                          setState(() {
+                            _selectedDay = selectedDay;
+                            _focusedDay = focusedDay;
+                          });
+                          final dayKey = DateTime(selectedDay.year,
+                              selectedDay.month, selectedDay.day);
+                          final list = events[dayKey] ?? [];
+                          // Show brief info – number only as requested
+                          showDialog(
+                            context: context,
+                            builder: (_) => AlertDialog(
+                              title: Text('${list.length} scheduled sessions'),
+                              content: list.isEmpty
+                                  ? const Text(
+                                      'No sessions scheduled for this date')
+                                  : SizedBox(
+                                      width: double.maxFinite,
+                                      child: ListView.builder(
+                                        shrinkWrap: true,
+                                        itemCount: list.length,
+                                        itemBuilder: (context, index) {
+                                          final s = list[index];
+                                          return ListTile(
+                                            dense: true,
+                                            title: Text(s.clientName),
+                                            subtitle: Text(
+                                                '${s.scheduledTime.hour.toString().padLeft(2, '0')}:${s.scheduledTime.minute.toString().padLeft(2, '0')}'),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                              actions: [
+                                TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(),
+                                    child: const Text('Close')),
+                              ],
+                            ),
+                          );
+                        },
+                        // Display markers with counts
+                        eventLoader: (day) {
+                          final key = DateTime(day.year, day.month, day.day);
+                          return events[key] ?? [];
+                        },
+                        calendarBuilders: tc.CalendarBuilders(
+                          markerBuilder: (context, date, eventsList) {
+                            if (eventsList.isEmpty)
+                              return const SizedBox.shrink();
+                            return Positioned(
+                              right: 6,
+                              bottom: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.blueAccent,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  '${eventsList.length}',
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: _selectedDay == null
+                        ? const Center(
+                            child: Text('Select a date to see counts'))
+                        : Builder(builder: (context) {
+                            final dayKey = DateTime(_selectedDay!.year,
+                                _selectedDay!.month, _selectedDay!.day);
+                            final list = _sessions
+                                .where((s) =>
+                                    s.scheduledTime.year == dayKey.year &&
+                                    s.scheduledTime.month == dayKey.month &&
+                                    s.scheduledTime.day == dayKey.day)
+                                .toList();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${list.length} scheduled sessions',
+                                    style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 8),
+                                Expanded(
+                                  child: list.isEmpty
+                                      ? const Center(child: Text('No sessions'))
+                                      : ListView.builder(
+                                          itemCount: list.length,
+                                          itemBuilder: (context, index) {
+                                            final s = list[index];
+                                            return ListTile(
+                                              title: Text(s.clientName),
+                                              subtitle:
+                                                  Text('${s.scheduledTime}'),
+                                            );
+                                          },
+                                        ),
+                                ),
+                              ],
+                            );
+                          }),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Close')),
+            ],
+          );
+        });
+      },
     );
   }
 
@@ -658,4 +851,6 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
     return '$dateStr at $timeStr';
   }
+
+  isSameDay(DateTime? selectedDay, day) {}
 }

@@ -47,6 +47,7 @@ from .auth_models import EmailOTP
 
 # Feedback models
 from .feedback_models import UserFeedback
+from .support_ticket_models import SupportTicket
 
 # Activity models
 from .activity_models import UserActivity, ContentInteraction, SupportGroupActivity
@@ -101,6 +102,7 @@ __all__ = [
     'EmailOTP',
     # Feedback models
     'UserFeedback',
+    'SupportTicket',
     # Activity models
     'UserActivity',
     'ContentInteraction',

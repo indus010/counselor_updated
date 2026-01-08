@@ -13,14 +13,11 @@ dependencies:
   common:
     path: ../../packages/common
   web_socket_channel: ^2.4.0
+  table_calendar: ^3.0.8
   cupertino_icons: ^1.0.8
   firebase_core: ^3.6.0
   # firebase_messaging and flutter_local_notifications excluded for web builds
 
-  flutter_webrtc: any
-  uuid: any
-  shared_preferences: any
-  flutter_secure_storage: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

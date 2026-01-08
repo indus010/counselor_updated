@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+// kIsWeb not required here
 import 'package:common/widgets/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:common/api/api_client.dart';
 import '../models/session.dart';
 import 'dart:async';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'user_stats_screen.dart';
+import '../webrtc/webrtc_manager.dart';
 
 class AudioCallScreen extends StatefulWidget {
   final Session session;
@@ -26,6 +28,7 @@ class _AudioCallScreenState extends State<AudioCallScreen>
   bool _isSessionActive = false;
   bool _isMuted = false;
   bool _isSpeakerOn = false;
+  WebRTCManager? _webrtcManager;
   DateTime? _startTime;
   DateTime? _endTime;
   Timer? _timer;
@@ -61,7 +64,7 @@ class _AudioCallScreenState extends State<AudioCallScreen>
         });
         return;
       }
-      
+
       // Otherwise, try to find user by username
       // This is a simplified approach - in production, you might want to fetch from API
       // For now, we'll try to get it from the session or call data
@@ -75,7 +78,7 @@ class _AudioCallScreenState extends State<AudioCallScreen>
       showErrorSnackBar(context, 'User information not available');
       return;
     }
-    
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -127,6 +130,47 @@ class _AudioCallScreenState extends State<AudioCallScreen>
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Audio call started')));
+
+    // Persist active session so the counsellor can rejoin after refresh
+    _persistActiveSession(_session.id);
+
+    // Initialize WebRTC manager for the call so mute/speaker work correctly
+    try {
+      final sid =
+          int.tryParse(_session.id) ?? DateTime.now().millisecondsSinceEpoch;
+      _webrtcManager = WebRTCManager(
+        callId: sid,
+        isVideoCall: false,
+        onError: (err) {
+          print('[AudioCall] WebRTC error: $err');
+          showErrorSnackBar(context, err);
+        },
+        onCallEnded: () {
+          if (mounted) _completeCall();
+        },
+        onConnectionStateChanged: (connected) {
+          print('[AudioCall] connection changed: $connected');
+        },
+      );
+
+      // initialize (no renderers required for audio-only)
+      _webrtcManager!
+          .initialize(localRenderer: null, remoteRenderer: null)
+          .then((ok) async {
+        if (ok) {
+          try {
+            await _webrtcManager!.createOffer();
+            print('[AudioCall] Offer created (counsellor)');
+          } catch (e) {
+            print('[AudioCall] Error creating offer: $e');
+          }
+        }
+      }).catchError((e) {
+        print('[AudioCall] WebRTC init failed: $e');
+      });
+    } catch (e) {
+      print('[AudioCall] Failed to initialize WebRTC manager: $e');
+    }
   }
 
   void _endCall() {
@@ -200,42 +244,97 @@ class _AudioCallScreenState extends State<AudioCallScreen>
 
     // TODO: API call - POST /api/sessions/{id}/end
     // TODO: Close WebRTC connection
+
+    // Clear persisted active session
+    _clearPersistedActiveSession();
+
+    // Dispose WebRTC manager if present
+    try {
+      _webrtcManager?.dispose();
+      _webrtcManager = null;
+    } catch (e) {
+      print('[AudioCall] Error disposing WebRTC manager: $e');
+    }
+  }
+
+  Future<void> _persistActiveSession(dynamic sessionId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+          'counsellor_active_session_id', sessionId.toString());
+    } catch (e) {
+      print('Failed to persist active session: $e');
+    }
+  }
+
+  Future<void> _clearPersistedActiveSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('counsellor_active_session_id');
+    } catch (e) {
+      print('Failed to clear persisted active session: $e');
+    }
   }
 
   // Store reference to local media stream for mute control
   MediaStream? _localStream;
-  
+
   void _toggleMute() async {
     try {
-      setState(() {
-        _isMuted = !_isMuted;
-      });
-      
-      // Try to mute/unmute audio tracks if we have a local stream
-      if (_localStream != null) {
-        _localStream!.getAudioTracks().forEach((track) {
-          track.enabled = !_isMuted;
+      // Prefer using WebRTCManager if available
+      if (_webrtcManager != null) {
+        _webrtcManager!.toggleMute();
+        setState(() {
+          _isMuted = _webrtcManager!.isMuted;
         });
-        print('[AudioCall] Mute toggled: ${_isMuted ? "muted" : "unmuted"}');
-      } else if (kIsWeb) {
-        // For web, we need WebRTC manager to handle mute
-        // This is a placeholder - in a real implementation, WebRTC manager should be initialized
-        print('[AudioCall] Web platform detected - WebRTC manager needed for mute functionality');
+        print(
+            '[AudioCall] Mute toggled via WebRTCManager: ${_isMuted ? "muted" : "unmuted"}');
+      } else {
+        // Fallback: try to mute local stream if we have it
+        setState(() {
+          _isMuted = !_isMuted;
+        });
+        if (_localStream != null) {
+          _localStream!.getAudioTracks().forEach((track) {
+            track.enabled = !_isMuted;
+          });
+        } else {
+          print(
+              '[AudioCall] No WebRTC manager or local stream available to toggle mute');
+        }
       }
-      
-      showSuccessSnackBar(context, _isMuted ? 'Microphone muted' : 'Microphone unmuted');
+
+      showSuccessSnackBar(
+          context, _isMuted ? 'Microphone muted' : 'Microphone unmuted');
     } catch (e) {
       print('[AudioCall] Error toggling mute: $e');
-      showSuccessSnackBar(context, _isMuted ? 'Microphone muted' : 'Microphone unmuted');
+      showSuccessSnackBar(
+          context, _isMuted ? 'Microphone muted' : 'Microphone unmuted');
     }
   }
 
   void _toggleSpeaker() {
-    setState(() {
-      _isSpeakerOn = !_isSpeakerOn;
-    });
-    showSuccessSnackBar(context, _isSpeakerOn ? 'Speaker on' : 'Speaker off');
-    // TODO: Toggle speaker/earpiece
+    try {
+      if (_webrtcManager != null) {
+        _webrtcManager!.toggleSpeaker();
+        setState(() {
+          _isSpeakerOn = _webrtcManager!.isSpeakerEnabled;
+        });
+        showSuccessSnackBar(
+            context, _isSpeakerOn ? 'Speaker on' : 'Speaker off');
+      } else {
+        setState(() {
+          _isSpeakerOn = !_isSpeakerOn;
+        });
+        showSuccessSnackBar(
+            context, _isSpeakerOn ? 'Speaker on' : 'Speaker off');
+        print(
+            '[AudioCall] Speaker toggle: WebRTC manager not available - platform-specific handling required');
+      }
+    } catch (e) {
+      print('[AudioCall] Error toggling speaker: $e');
+      showSuccessSnackBar(context, _isSpeakerOn ? 'Speaker on' : 'Speaker off');
+    }
   }
 
   void _showSessionSummary() {
@@ -442,9 +541,8 @@ class _AudioCallScreenState extends State<AudioCallScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _isSessionActive
-          ? Colors.green.shade50
-          : Colors.grey.shade100,
+      backgroundColor:
+          _isSessionActive ? Colors.green.shade50 : Colors.grey.shade100,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -502,13 +600,11 @@ class _AudioCallScreenState extends State<AudioCallScreen>
                         animation: _pulseController,
                         builder: (context, child) {
                           return Container(
-                            width:
-                                100 +
+                            width: 100 +
                                 (_isSessionActive
                                     ? _pulseController.value * 8
                                     : 0),
-                            height:
-                                100 +
+                            height: 100 +
                                 (_isSessionActive
                                     ? _pulseController.value * 8
                                     : 0),
@@ -788,8 +884,7 @@ class _AudioCallScreenState extends State<AudioCallScreen>
             onPressed: onPressed,
             icon: Icon(icon),
             iconSize: 28,
-            color:
-                color ??
+            color: color ??
                 (isActive ? Theme.of(context).primaryColor : Colors.grey),
             padding: const EdgeInsets.all(12),
             constraints: const BoxConstraints(),

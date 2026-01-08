@@ -414,7 +414,7 @@ class _DashboardPageState extends State<DashboardPage>
     }
   }
 
-  void _openFeature(String name) {
+  Future<void> _openFeature(String name) async {
     final normalized = name.toLowerCase();
     if (normalized.contains('wellness plan') ||
         normalized.contains('view plan')) {
@@ -503,10 +503,20 @@ class _DashboardPageState extends State<DashboardPage>
       return;
     }
     if (normalized.contains('schedule session')) {
-      Navigator.push(
+      // Open schedule page and wait for the created session. If a session
+      // is returned we open the Upcoming Sessions page so the user can see
+      // the new appointment immediately in the calendar/list.
+      final result = await Navigator.push<UpcomingSessionItem?>(
         context,
         MaterialPageRoute(builder: (_) => const ScheduleSessionPage()),
       );
+      if (!mounted) return;
+      if (result != null) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const UpcomingSessionsPage()),
+        );
+      }
       return;
     }
     if (normalized == 'schedule') {
@@ -2706,8 +2716,9 @@ class _ChatWithCounsellorPageState extends State<ChatWithCounsellorPage>
               feedback: feedback,
             );
             if (mounted) {
-              // Return true to indicate rating was submitted successfully
-              Navigator.pop(context, true);
+              // RatingDialog will close the dialog after this callback returns.
+              // Just show a success snackbar here and avoid calling Navigator.pop
+              // to prevent a double pop which could close the underlying route.
               showSuccessSnackBar(context, 'Thank you for your feedback!');
             }
           } catch (e) {

@@ -2388,6 +2388,69 @@ class ApiClient {
     );
   }
 
+  /// Create a support ticket (authenticated). Accepts title, description and
+  /// optional attachment. On web, pass attachmentBytes + attachmentFilename.
+  /// On mobile, pass a File for attachmentFile.
+  Future<Map<String, dynamic>> createSupportTicket({
+    required String title,
+    required String description,
+    dynamic attachmentFile,
+    Uint8List? attachmentBytes,
+    String? attachmentFilename,
+  }) async {
+    await _ensurePortDetected();
+
+    Future<http.Response> attempt() async {
+      final access = await _accessToken;
+      if (access == null) {
+        return http.Response('', 401);
+      }
+
+      final uri = Uri.parse('$base/support/');
+      final request = http.MultipartRequest('POST', uri);
+      request.headers['Authorization'] = 'Bearer $access';
+
+      request.fields['title'] = title;
+      request.fields['description'] = description;
+
+      // Attachment handling (web vs native)
+      if (attachmentBytes != null && attachmentFilename != null) {
+        final multipartFile = http.MultipartFile.fromBytes(
+          'attachment',
+          attachmentBytes,
+          filename: attachmentFilename,
+        );
+        request.files.add(multipartFile);
+      } else if (attachmentFile != null && !kIsWeb) {
+        // On mobile/desktop use File.fromPath
+        if (attachmentFile is File) {
+          final multipartFile = await http.MultipartFile.fromPath(
+            'attachment',
+            attachmentFile.path,
+          );
+          request.files.add(multipartFile);
+        } else {
+          throw ApiClientException('Invalid attachment file type');
+        }
+      }
+
+      final streamedResponse = await request.send();
+      return await http.Response.fromStream(streamedResponse);
+    }
+
+    var response = await attempt();
+    if (response.statusCode == 401 && await _refreshTokenIfNeeded()) {
+      response = await attempt();
+    }
+
+    if (response.statusCode == 201 || response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+
+    throw ApiClientException(
+        'Unable to create support ticket: ${_extractErrorMessage(response)}');
+  }
+
   Future<UserSettings> fetchUserSettings() async {
     final response = await _sendAuthorized(
       (access) => http.get(
@@ -3093,6 +3156,26 @@ class ApiClient {
 
     throw ApiClientException(
       'Unable to load sessions: ${_extractErrorMessage(response)}',
+    );
+  }
+
+  /// Fetch raw session detail JSON for a single upcoming session.
+  /// Returns the decoded JSON map as received from `/api/sessions/<id>/`.
+  Future<Map<String, dynamic>> fetchUpcomingSessionRaw(int sessionId) async {
+    final response = await _sendAuthorized(
+      (access) => http.get(
+        Uri.parse('$base/sessions/$sessionId/'),
+        headers: _headers(access),
+      ),
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      return decoded;
+    }
+
+    throw ApiClientException(
+      'Unable to load session: ${_extractErrorMessage(response)}',
     );
   }
 
@@ -4789,6 +4872,53 @@ class ApiClient {
   // WebSocket connection for WebRTC signaling
   Future<WebSocketChannel> connectWebRTCWebSocket(int callId) async {
     return _connectWebSocket('webrtc', callId);
+  }
+
+  // WebSocket connection for counselor presence/notifications (no ID in path)
+  Future<WebSocketChannel> connectCounselorWebSocket() async {
+    // Get access token for authentication
+    final accessToken = await _accessToken;
+    if (accessToken == null) {
+      throw ApiClientException('Not authenticated. Please login first.');
+    }
+
+    // Build base for WebSocket (remove /api if present)
+    String httpBase = base;
+    if (httpBase.endsWith('/api')) {
+      httpBase = httpBase.substring(0, httpBase.length - 4);
+    } else if (httpBase.endsWith('/api/')) {
+      httpBase = httpBase.substring(0, httpBase.length - 5);
+    }
+
+    String wsScheme = 'ws://';
+    if (httpBase.startsWith('https://')) {
+      wsScheme = 'wss://';
+      httpBase = httpBase.substring(8);
+    } else if (httpBase.startsWith('http://')) {
+      httpBase = httpBase.substring(7);
+    }
+
+    final wsPath = '/ws/counselor/';
+    final wsUrl =
+        '$wsScheme$httpBase$wsPath?token=${Uri.encodeComponent(accessToken)}';
+
+    if (kDebugMode) {
+      print('[WebSocket] Connecting to counselor WS: $wsUrl');
+    }
+
+    try {
+      final uri = Uri.parse(wsUrl);
+      final channel = WebSocketChannel.connect(uri);
+      if (kDebugMode) print('[WebSocket] Counselor connection established');
+      return channel;
+    } catch (e, stackTrace) {
+      if (kDebugMode) {
+        print('[WebSocket] Counselor connection failed: $wsUrl');
+        print('[WebSocket] Error: $e');
+        print('[WebSocket] Stack: $stackTrace');
+      }
+      throw ApiClientException('WebSocket connection failed: $e');
+    }
   }
 
   // Internal method to connect to WebSocket

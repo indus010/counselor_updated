@@ -88,6 +88,29 @@ class UpcomingSessionListCreateView(generics.ListCreateAPIView):
                     )
                 except Exception as e:
                     logger.warning(f"Failed to send push notification for session creation: {e}")
+
+            # Broadcast a real-time event to any connected counsellor clients so that
+            # UI (calendar/appointments) can refresh immediately. Broadcast for all
+            # newly created sessions (including unassigned) so counsellors can see
+            # pending bookings in their calendar counts.
+            try:
+                from asgiref.sync import async_to_sync
+                from channels.layers import get_channel_layer
+
+                channel_layer = get_channel_layer()
+                payload = {
+                    "type": "session_created",
+                    "session_id": int(session.id),
+                    "user_id": session.user.id if session.user else None,
+                    "user_username": session.user.username if session.user else None,
+                    "counsellor_id": session.counsellor.id if session.counsellor else None,
+                    "title": session.title,
+                    "start_time": session.start_time.isoformat() if session.start_time else None,
+                }
+                async_to_sync(channel_layer.group_send)("counselor_queue", payload)
+                logger.info("WS BROADCAST: session_created sent to counselor_queue: session_id=%s", session.id)
+            except Exception as e:
+                logger.warning("WS BROADCAST: Failed to broadcast session_created to counselor_queue: %s", e)
         except Exception as e:
             logger.error(f"Error creating session: {e}", exc_info=True)
             raise
@@ -1033,6 +1056,28 @@ class SessionRatingCreateView(APIView):
             try:
                 chat = Chat.objects.select_related('user', 'counsellor').get(id=session_id)
                 counsellor = chat.counsellor
+
+                # Fallback: if chat.counsellor is missing, try to find a recent
+                # UpcomingSession for this chat's user that has a counsellor.
+                # This can happen if the chat was handled but the chat row
+                # wasn't populated with counsellor reference at write time.
+                try:
+                    if counsellor is None and getattr(chat, 'user', None) is not None:
+                        recent_session = UpcomingSession.objects.filter(
+                            user=chat.user,
+                            counsellor__isnull=False,
+                            session_status__in=['scheduled', 'in_progress', 'completed']
+                        ).order_by('-start_time', '-id').first()
+
+                        if recent_session and getattr(recent_session, 'counsellor', None):
+                            counsellor = recent_session.counsellor
+                            logger.info(
+                                "SessionRatingCreateView: falling back to UpcomingSession.counsellor=%s for chat=%s",
+                                counsellor.username if counsellor else 'None',
+                                getattr(chat, 'id', None)
+                            )
+                except Exception:
+                    logger.debug("SessionRatingCreateView: error while checking chat->UpcomingSession fallback", exc_info=True)
                 
                 # Verify chat is completed or inactive (both represent ended chats)
                 # Don't allow rating active chats (chat is still ongoing)
@@ -1054,6 +1099,24 @@ class SessionRatingCreateView(APIView):
                 try:
                     call = Call.objects.select_related('user', 'counsellor').get(id=session_id)
                     counsellor = call.counsellor
+
+                    # Fallback: if the Call record doesn't have a counsellor but
+                    # it is linked to an UpcomingSession that does, prefer that
+                    # counsellor. This can happen when a user ends a call and
+                    # the call row wasn't populated with the counsellor reference.
+                    try:
+                        if counsellor is None and getattr(call, 'session', None) is not None:
+                            session_from_call = call.session
+                            if getattr(session_from_call, 'counsellor', None):
+                                counsellor = session_from_call.counsellor
+                                logger.info(
+                                    "SessionRatingCreateView: falling back to call.session.counsellor=%s for call=%s",
+                                    counsellor.username if counsellor else 'None',
+                                    getattr(call, 'id', None)
+                                )
+                    except Exception:
+                        # If anything goes wrong during fallback, continue without it
+                        logger.debug("SessionRatingCreateView: error while checking call.session fallback", exc_info=True)
                     
                     # Verify call is completed (calls use 'ended' status)
                     if call.status not in ['completed', 'ended']:
@@ -1100,8 +1163,6 @@ class SessionRatingCreateView(APIView):
         
         # Verify counsellor exists
         if not counsellor:
-<<<<<<< HEAD
-=======
             # If no counsellor assigned, check if this was a doctor session/call and create a DoctorRating instead
             from api.models import DoctorRating
             from api.serializers import DoctorRatingSerializer
@@ -1137,7 +1198,6 @@ class SessionRatingCreateView(APIView):
                         return Response({"error": "You can only rate completed calls"}, status=status.HTTP_400_BAD_REQUEST)
 
                 # Prevent duplicate doctor ratings
-                from django.utils import timezone
                 existing = DoctorRating.objects.filter(user=request.user, doctor=doctor)
                 if session:
                     existing = existing.filter(session=session)
@@ -1155,11 +1215,12 @@ class SessionRatingCreateView(APIView):
                     feedback=feedback,
                 )
 
+                logger.info("DoctorRating created id=%s doctor=%s user=%s (fallthrough from SessionRatingCreate)", getattr(rating, 'id', None), doctor.username if doctor else 'None', request.user.username)
+
                 logger.info("Doctor %s rated %d stars by user %s (fallthrough from SessionRatingCreate)", doctor.username, rating_value, request.user.username)
                 return Response(DoctorRatingSerializer(rating).data, status=status.HTTP_201_CREATED)
 
             # No counsellor or doctor found — return the original error
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
             return Response(
                 {"error": "Session has no counsellor assigned"},
                 status=status.HTTP_400_BAD_REQUEST
@@ -1198,6 +1259,9 @@ class SessionRatingCreateView(APIView):
             rating=rating_value,
             feedback=feedback
         )
+
+        # Debug log: show created rating id and counselor
+        logger.info("SessionRating created id=%s session=%s call/chat=%s counsellor=%s user=%s rating=%s", getattr(rating, 'id', None), getattr(session, 'id', None), session_id if (chat or call) else None, counsellor.username if counsellor else 'None', request.user.username, rating_value)
         
         logger.info(
             "Session/Chat/Call %s rated %d stars by user %s for counsellor %s",

@@ -43,10 +43,7 @@ from .views import (
     PrescriptionDetailView,
     PrescriptionHistoryView,
     UserPrescriptionListView,
-<<<<<<< HEAD
-=======
     UserFollowUpListView,
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
     FollowUpListCreateView,
     FollowUpDetailView,
     DoctorTimeSlotListView,
@@ -111,6 +108,7 @@ from .views import (
     TokenRefreshView,
     UserFeedbackDetailView,
     UserFeedbackListView,
+    SupportTicketListCreateView,
     UpcomingSessionDetailView,
     UpcomingSessionListCreateView,
     UserActivityCreateView,
@@ -287,10 +285,7 @@ urlpatterns = [
     # User-facing endpoints (patients can view their own data)
     path("user/prescriptions/", UserPrescriptionListView.as_view()),
     path("user/clinical-notes/", UserClinicalNoteListView.as_view()),
-<<<<<<< HEAD
-=======
     path("user/follow-ups/", UserFollowUpListView.as_view()),
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
     # Follow-ups
     path("doctor/follow-ups/", FollowUpListCreateView.as_view()),
     path("doctor/follow-ups/<int:id>/", FollowUpDetailView.as_view()),
@@ -301,6 +296,8 @@ urlpatterns = [
     path("doctor/blocked-times/<int:id>/", DoctorBlockedTimeDetailView.as_view()),
     path("support-groups/memberships/", SupportGroupMembershipListView.as_view()),
     path("support-groups/memberships/<int:id>/", SupportGroupMembershipDetailView.as_view()),
+    # Support tickets: authenticated users can create and list their own tickets
+    path("support/", SupportTicketListCreateView.as_view()),
     path("feedback/", UserFeedbackListView.as_view()),
     path("feedback/<int:id>/", UserFeedbackDetailView.as_view()),
     # Reminder endpoints

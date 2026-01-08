@@ -102,7 +102,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': os.environ.get('POSTGRES_DB', 'ucad'),
         'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', '2828'),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', '9396'),
         'HOST': os.environ.get(
             'POSTGRES_HOST',
             'postgres' if is_docker() else 'localhost'
@@ -117,7 +117,7 @@ DATABASES = {
 #     }
 # }
 
-
+# print(f"[DATABASE] Using PostgreSQL: {DATABASES['default']['HOST']}:{DATABASES['default']['PORT']}/{DATABASES['default']['NAME']}")
 AUTH_PASSWORD_VALIDATORS: list[dict[str, str]] = []
 
 LANGUAGE_CODE = "en-us"
@@ -198,6 +198,10 @@ EMAIL_FROM_ADDRESS = "python.nexnoratech@gmail.com"
 EMAIL_MAIL_SUBJECT = "Verify your email"
 EMAIL_PAGE_TEMPLATE = "email_verification.html"
 EMAIL_PAGE_DOMAIN = "http://localhost:8000"
+
+# Support email address used by support ticket feature. Override via env var
+# Example: SUPPORT_EMAIL=manitheking3@gmail.com
+SUPPORT_EMAIL = get_env('SUPPORT_EMAIL', 'manitheking3@gmail.com')
 
 # Channels / Redis helpers -----------------------------
 

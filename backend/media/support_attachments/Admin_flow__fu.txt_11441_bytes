@@ -1,0 +1,407 @@
+Admin flow — full lifecycle (login → platform operations → logout)
+
+Purpose: manage users, providers, system settings, billing, reports, escalations.
+
+1) Entry / Login
+
+UI: /admin/login (separate route or subdomain admin.soulsupport.com).
+
+Credentials: email + password.
+
+Backend: POST /api/auth/login
+
+Response: JWT + refresh token, roles (includes admin), permissions list, mfa_required: true/false.
+
+Post-login: if MFA required → POST /api/auth/mfa/verify (TOTP/OTP).
+
+Session: short access token (e.g., 15 min), refresh token, admin-only refresh policy.
+
+Security: require MFA for admin, detect new device (email alert), IP allowlist option.
+
+2) Landing / Dashboard
+
+UI: Admin Dashboard shows KPIs (active users, active sessions, today revenue, incidents).
+
+Backend endpoints:
+
+GET /api/admin/kpis (permission view_reports)
+
+GET /api/admin/alerts (permission view_alerts)
+
+3) User & Provider Management
+a) Search & View
+
+UI: Search bar → list of users/providers → click to view profile.
+
+Endpoints:
+
+GET /api/admin/users?q=... (permission view_users)
+
+GET /api/admin/users/{id} (permission view_users)
+
+Data shown: profile, roles, last login, verification status, sessions, billing.
+
+b) Approve / Reject Provider Verification
+
+Flow: Provider uploads documents → provider in pending_verification.
+
+Admin clicks Approve/Reject:
+
+POST /api/admin/providers/{id}/approve (permission manage_providers)
+
+POST /api/admin/providers/{id}/reject (payload: reason)
+
+Actions:
+
+Set providers.verified = true/false.
+
+Add audit log entry.
+
+Notify provider via email + in-app notification.
+
+c) Edit Roles / Suspend
+
+PUT /api/admin/users/{id}/roles (permission edit_user_roles)
+
+POST /api/admin/users/{id}/suspend (permission suspend_user)
+
+Actions: update user_roles, revoke tokens, add audit log, optionally anonymize PII for GDPR requests.
+
+4) Session Oversight & Impersonation
+
+Admin can view live sessions (read-only) or impersonate (if permission impersonate_user).
+
+Impersonation flow:
+
+POST /api/admin/impersonate -> create ephemeral session token tied to admin id.
+
+Audit: log start/end, reason required.
+
+Security: requires re-authentication, write a special audit record.
+
+5) Billing & Refunds
+
+UI: Billing console with subscription list, invoices, refunds.
+
+Endpoints:
+
+GET /api/admin/billing/invoices (permission view_billing)
+
+POST /api/admin/billing/refund (permission process_refunds)
+
+Actions: call payment provider APIs, update DB, log action in billing audit.
+
+6) Reports & Exports
+
+GET /api/admin/reports/usage?from=&to= (permission view_reports, export_reports)
+
+Option to export CSV/PDF. Exports signed and available for limited time.
+
+7) Incidents & Escalations
+
+UI: Safety incidents queue (triggered by AI/counselor/automated detectors).
+
+Endpoints:
+
+GET /api/admin/incidents
+
+POST /api/admin/incidents/{id}/assign
+
+POST /api/admin/incidents/{id}/resolve
+
+Actions: assign to counselor/doctor, escalate to emergency services (manual or automated per SOP), log all steps.
+
+8) System Settings & Feature Flags
+
+UI: settings area for toggling features, maintenance mode.
+
+Endpoint: PUT /api/admin/settings (permission manage_system)
+
+Actions: update config service (use feature flags), notify users if maintenance mode.
+
+9) Audit Logging & Activity
+
+Every admin action writes to admin_audit_logs:
+
+columns: admin_id, action, target_resource, target_id, details JSON, timestamp.
+
+UI: searchable audit log.
+
+Endpoint: GET /api/admin/audit?query... (permission view_audit_logs)
+
+10) Logout / Session End
+
+UI: Logout button.
+
+Backend: POST /api/auth/logout => revoke access & refresh tokens; record session end in sessions table; write audit entry.
+
+Edge Cases & Rules
+
+Admin privilege escalation requires approval (2-person approval for destructive actions).
+
+Automatic lockout on repeated failures + email alert.
+
+Administrators must re-auth for particularly sensitive actions (delete user, export PII).
+
+Role review periodic job to ensure least privilege.
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Counselor flow — full lifecycle (login → client ops → logout)
+
+Purpose: provide counseling sessions, update notes, manage availability, escalate cases.
+
+1) Login & Authentication
+
+UI route: /counselor/login or unified /login with role redirect.
+
+POST /api/auth/login → JWT + roles (includes counselor).
+
+Optional MFA for counselors (recommended).
+
+Post-login redirect to counselor dashboard.
+
+2) Onboarding / Profile Setup
+
+Screens:
+
+Complete profile: specialization, bio, profile photo.
+
+Upload license/certificates (if required).
+
+Set availability: calendar/time slots.
+
+Endpoints:
+
+POST /api/providers/{id}/profile
+
+POST /api/providers/{id}/documents
+
+PUT /api/providers/{id}/availability
+
+Action: provider enters availability -> updates schedule service.
+
+3) Dashboard / Appointments
+
+UI shows: upcoming sessions, queued chat requests, today's clients, pending verification tasks.
+
+Endpoints:
+
+GET /api/counselor/appointments?status=upcoming
+
+POST /api/counselor/availability/block (for PTO)
+
+4) Session Flow (video/voice/chat)
+a) Session Start
+
+Client books -> session in scheduled state.
+
+At start time:
+
+POST /api/sessions/{id}/start (permission start_session)
+
+Signal server or WebRTC negotiation begins.
+
+Actions: set session status in_progress, notify client.
+
+b) During Session
+
+Counselor can:
+
+Add notes: POST /api/sessions/{id}/notes (private, visible to authorized staff)
+
+Mark risk: POST /api/sessions/{id}/risk (triggers incident workflow)
+
+Request doctor escalation: POST /api/sessions/{id}/escalate (creates ticket)
+
+All writes are permission-checked and logged.
+
+c) Post-Session
+
+POST /api/sessions/{id}/end (saves duration, billing)
+
+Counselor fills session summary and recommended next steps.
+
+Billing: if pay-per-minute, compute charge and update billing record.
+
+Notifications: client receives session summary + follow-up tasks.
+
+5) Client Records & Confidentiality
+
+Counselors view assigned clients only (view_assigned_clients permission).
+
+Access logs for when counselor views sensitive fields.
+
+Notes stored encrypted; access by admin requires special permission + audit.
+
+6) Escalations & Interactions
+
+If risk detected:
+
+Create incident via POST /api/incidents (auto-notify admin & doctor)
+
+Optionally request emergency contact per SOP.
+
+For medical issues, request doctor consult:
+
+POST /api/consults with session context.
+
+7) Availability & Scheduling
+
+Counselor manages calendar, sets blockouts.
+
+Integrations: calendar sync (Google/Outlook) with token storage and revocation.
+
+8) Performance / Payments Dashboard (optional)
+
+GET /api/counselor/stats (sessions, ratings, earnings)
+
+Counselors request payout: POST /api/counselor/payouts (creates payout request, admin approves).
+
+9) Logout
+
+POST /api/auth/logout -> revoke tokens.
+
+Edge Cases & Rules
+
+Forced break/limit on consecutive sessions (to prevent burnout).
+
+Mandatory training reminders and compliance checks.
+
+Counselors cannot see other counselors’ private notes unless permitted.
+
+All client sensitive operations require re-auth if inactive > X minutes.
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+Doctor flow — full lifecycle (login → consults/operations → logout)
+
+Purpose: provide medical consultations, prescribe medications (if allowed), collaborate with counselors on escalations.
+
+1) Login & Authentication
+
+POST /api/auth/login → roles include doctor.
+
+Mandatory verification & MFA (stronger than counselor).
+
+Redirect to doctor dashboard.
+
+2) Onboarding & Verification
+
+Upload medical license + verification by admin.
+
+Background check (if required).
+
+Endpoints: POST /api/providers/{id}/medical_docs, admin reviews.
+
+3) Dashboard / Consult Queue
+
+UI: scheduled consults, urgent consult requests (from counselors), patient queue, prescriptions pending.
+
+Endpoints:
+
+GET /api/doctor/consults?status=pending
+
+GET /api/doctor/patients/{id}
+
+4) Consult Flow
+a) Accept & Start Consult
+
+POST /api/consults/{id}/accept (permission accept_consult)
+
+Start WebRTC or telehealth session POST /api/consults/{id}/start.
+
+b) During Consult
+
+View medical history: GET /api/patients/{id}/medical_history (permission checked).
+
+Add medical notes: POST /api/consults/{id}/notes.
+
+Order labs or tests: POST /api/consults/{id}/orders.
+
+Prescribe medication: POST /api/consults/{id}/prescriptions
+
+Prescription data stored; follow legal/regulatory requirements.
+
+Trigger e-prescription service, attach audit trail.
+
+c) Collaborative Actions
+
+Collaborate with counselor: POST /api/consults/{id}/collaborate (invite a counselor to join).
+
+If severe risk: initiate emergency protocol POST /api/incidents/{id}/escalate.
+
+d) End Consult
+
+POST /api/consults/{id}/end -> close consult, bill, notify patient and counselor.
+
+5) Prescription & Compliance
+
+Enforce checks (drug interactions, controlled substances policy).
+
+Prescription must include doctor id, timestamp, validity period.
+
+Audit trail: every prescription entry is immutable and logged.
+
+6) Follow-ups & Referrals
+
+POST /api/consults/{id}/followup to schedule next appointment.
+
+Refer to specialists: POST /api/referrals with necessary attachments.
+
+7) Reports & Metrics
+
+GET /api/doctor/stats (consult count, patient outcomes, avg rating)
+
+8) Logout
+
+POST /api/auth/logout -> revoke tokens, write session end.
+
+Edge Cases & Rules
+
+Doctors can access more sensitive medical data — ensure stricter encryption and logging.
+
+Legal compliance: store prescriptions per country regulations; support audit export for regulators.
+
+Require re-auth for issuing prescriptions or sharing records externally.
+
+Cross-role shared flows & integrations
+
+Booking Flow: client books → availability (provider availability service) → session created (POST /api/sessions) → confirmation emails/sms.
+
+Notifications: centralized notification service for email, SMS, in-app push.
+
+Realtime: WebSockets or WebRTC signalling server for live sessions, presence, typing indicators.
+
+Audit & Logging: central audit service that ingests events from admin/counselor/doctor actions.
+
+Billing: separate billing microservice that consumes session end events to compute charges.
+
+Search & Directory: provider search index with filters (specialization, rating, verified).
+
+Compliance & Data Retention: background jobs to delete/anonymize data on request, export PII for regulators.
+
+Recommended API permission matrix (high-level)
+
+auth.login, auth.logout, auth.mfa_verify
+
+Patient: view_own, book_session, view_invoices
+
+Counselor: view_assigned_clients, start_session, add_notes, mark_risk
+
+Doctor: view_medical_history, start_consult, prescribe, order_tests
+
+Admin (scoped): view_users, manage_providers, view_reports, process_refunds, view_audit_logs, impersonate_user (highly restricted)
+
+Implementation tips & QA checklist
+
+Enforce server-side permission checks for every endpoint.
+
+Log every sensitive action with actor, timestamp, details.
+
+Test impersonation thoroughly — ensure revocation and clear audit trail.
+
+Implement rate limits for admin endpoints and login attempts.
+
+Use feature flags for rolling out admin features.
+
+Build end-to-end tests for: booking → session → billing → audit.
+
+Create incident playbooks (e.g., suicide risk, payment fraud).

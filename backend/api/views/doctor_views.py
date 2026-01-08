@@ -150,15 +150,6 @@ class DoctorStatsView(APIView):
         # Combine (may have overlap, but this gives an estimate)
         total_patients = max(session_patients, chat_patients, call_patients)
         
-<<<<<<< HEAD
-        # Get doctor profile for rating
-        profile = request.user.doctorprofile
-        average_rating = float(profile.rating)
-
-        # Get total reviews for doctor from DoctorRating
-        from api.models import DoctorRating
-        total_reviews = DoctorRating.objects.filter(doctor=request.user).count()
-=======
         # Get doctor profile for rating (use stored value if present, otherwise compute)
         profile = request.user.doctorprofile
         average_rating = float(profile.rating) if getattr(profile, 'rating', None) else None
@@ -170,7 +161,6 @@ class DoctorStatsView(APIView):
         if average_rating is None or average_rating == 0.0:
             avg_agg = doctor_ratings_qs.aggregate(avg=Avg('rating'))
             average_rating = float(avg_agg.get('avg') or 0.0)
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
         
         # Calculate earnings (simplified - can be customized)
         session_rate = 150  # Doctors might charge more than counsellors
@@ -185,9 +175,6 @@ class DoctorStatsView(APIView):
             doctor=request.user,
             status=Prescription.STATUS_PENDING
         ).count()
-<<<<<<< HEAD
-        
-=======
         # Additional computed metrics
         thirty_days_ago = now - timedelta(days=30)
 
@@ -220,7 +207,6 @@ class DoctorStatsView(APIView):
             created_at__gte=thirty_days_ago
         ).count()
 
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
         stats = {
             "total_consultations": total_consultations,
             "today_consultations": today_consultations,
@@ -232,12 +218,9 @@ class DoctorStatsView(APIView):
             "monthly_earnings": monthly_earnings,
             "total_earnings": total_earnings,
             "pending_prescriptions": pending_prescriptions,
-<<<<<<< HEAD
-=======
             "follow_up_rate": follow_up_rate,
             "no_show_rate": no_show_rate,
             "prescriptions_30d": prescriptions_30d,
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
         }
         
         serializer = DoctorStatsSerializer(stats)
@@ -697,15 +680,6 @@ class FollowUpListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         """Return follow-ups for the current doctor."""
-<<<<<<< HEAD
-        if not hasattr(self.request.user, 'doctorprofile'):
-            return FollowUp.objects.none()
-        
-        queryset = FollowUp.objects.filter(
-            doctor=self.request.user
-        ).select_related('patient', 'doctor').order_by('scheduled_date')
-        
-=======
         # If caller is a doctor, return their follow-ups
         if hasattr(self.request.user, 'doctorprofile'):
             queryset = FollowUp.objects.filter(
@@ -724,7 +698,6 @@ class FollowUpListCreateView(generics.ListCreateAPIView):
                     pass
             return FollowUp.objects.none()
         
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
         # Filter by status
         status_param = self.request.query_params.get('status')
         if status_param:
@@ -766,8 +739,6 @@ class FollowUpDetailView(generics.RetrieveUpdateDestroyAPIView):
         return FollowUp.objects.filter(doctor=self.request.user)
 
 
-<<<<<<< HEAD
-=======
 class UserFollowUpListView(generics.ListAPIView):
     """List follow-ups for the authenticated patient (user view)."""
     serializer_class = FollowUpSerializer
@@ -778,7 +749,6 @@ class UserFollowUpListView(generics.ListAPIView):
         return FollowUp.objects.filter(patient=self.request.user).order_by('scheduled_date')
 
 
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 class DoctorTimeSlotListView(generics.ListCreateAPIView):
     """List and create doctor time slots."""
     serializer_class = DoctorTimeSlotSerializer

@@ -16,6 +16,8 @@ def update_counselor_rating(sender, instance, created, **kwargs):
     Automatically update counselor's average rating when new rating is submitted.
     This ensures the CounsellorProfile.rating field stays current.
     """
+    logger.debug("update_counselor_rating called for SessionRating id=%s created=%s", getattr(instance, 'id', None), created)
+
     if created:
         counselor = instance.counsellor
         if counselor is None:
@@ -70,6 +72,8 @@ def update_doctor_rating(sender, instance, created, **kwargs):
     """
     Update the DoctorProfile.average rating when a new DoctorRating is created.
     """
+    logger.debug("update_doctor_rating called for DoctorRating id=%s created=%s", getattr(instance, 'id', None), created)
+
     if created:
         doctor = instance.doctor
         if doctor is None:

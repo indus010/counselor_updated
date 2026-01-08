@@ -57,6 +57,9 @@ from .feedback_views import (
     DoctorProfileListView,
     DoctorProfileDetailView,
 )
+from .support_views import (
+    SupportTicketListCreateView,
+)
 from .doctor_views import (
     DoctorProfileView,
     DoctorAppointmentsView,
@@ -71,10 +74,7 @@ from .doctor_views import (
     PrescriptionDetailView,
     PrescriptionHistoryView,
     UserPrescriptionListView,
-<<<<<<< HEAD
-=======
     UserFollowUpListView,
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
     FollowUpListCreateView,
     FollowUpDetailView,
     DoctorTimeSlotListView,
@@ -258,6 +258,7 @@ __all__ = [
     "UserStatsView",
     # Feedback & Doctors
     "UserFeedbackListView",
+    "SupportTicketListCreateView",
     "UserFeedbackDetailView",
     "DoctorProfileListView",
     "DoctorProfileDetailView",
@@ -274,10 +275,7 @@ __all__ = [
     "PrescriptionDetailView",
     "PrescriptionHistoryView",
     "UserPrescriptionListView",
-<<<<<<< HEAD
-=======
     "UserFollowUpListView",
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
     "FollowUpListCreateView",
     "FollowUpDetailView",
     "DoctorTimeSlotListView",

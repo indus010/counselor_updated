@@ -1,5 +1,4 @@
 import 'dart:async';
-<<<<<<< HEAD
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -9,13 +8,6 @@ import 'package:common/webrtc/webrtc_manager.dart';
 import '../../services/doctor_api_service.dart';
 import 'create_prescription_page.dart';
 import 'clinical_notes_page.dart';
-=======
-import 'package:flutter/material.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart';
-import 'package:common/api/api_client.dart';
-import 'package:common/webrtc/webrtc_manager.dart';
-import '../../services/doctor_api_service.dart';
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
 
 class VideoCallPage extends StatefulWidget {
   final int callId;
@@ -38,22 +30,18 @@ class VideoCallPage extends StatefulWidget {
 class _VideoCallPageState extends State<VideoCallPage> {
   final ApiClient _api = ApiClient();
   WebRTCManager? _webrtcManager;
-  
+
   RTCVideoRenderer? _localRenderer;
   RTCVideoRenderer? _remoteRenderer;
-  
+
   bool _isInitialized = false;
   bool _isConnecting = false;
   bool _isConnected = false;
   bool _isMuted = false;
   bool _isVideoEnabled = true;
   bool _isSpeakerEnabled = false;
-  
-<<<<<<< HEAD
+
   int? _patientId; // Store patient ID from call data
-  
-=======
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   String? _error;
   Timer? _callTimer;
   int _callDuration = 0;
@@ -64,11 +52,10 @@ class _VideoCallPageState extends State<VideoCallPage> {
     super.initState();
     // Set API base URL from DoctorApiService (which handles detection)
     ApiClient.setManualBaseUrl(DoctorApiService.baseUrl);
-    
+
     if (widget.accessToken != null) {
       _api.setManualAccessToken(widget.accessToken);
     }
-<<<<<<< HEAD
     _fetchPatientId(); // Fetch patient ID from call
     _initializeWebRTC();
   }
@@ -78,21 +65,18 @@ class _VideoCallPageState extends State<VideoCallPage> {
       // Get the base URL from DoctorApiService
       final baseUrl = DoctorApiService.baseUrl;
       final url = '$baseUrl/calls/${widget.callId}/';
-      
+
       // Make direct HTTP request with authentication
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-      };
-      
+      final headers = <String, String>{'Content-Type': 'application/json'};
+
       if (widget.accessToken != null) {
         headers['Authorization'] = 'Bearer ${widget.accessToken}';
       }
-      
-      final response = await http.get(
-        Uri.parse(url),
-        headers: headers,
-      ).timeout(const Duration(seconds: 10));
-      
+
+      final response = await http
+          .get(Uri.parse(url), headers: headers)
+          .timeout(const Duration(seconds: 10));
+
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;
         if (data['user'] != null) {
@@ -102,7 +86,9 @@ class _VideoCallPageState extends State<VideoCallPage> {
           print('[VideoCall] Patient ID fetched: $_patientId');
         }
       } else {
-        print('[VideoCall] Failed to fetch call details: ${response.statusCode}');
+        print(
+          '[VideoCall] Failed to fetch call details: ${response.statusCode}',
+        );
       }
     } catch (e) {
       print('[VideoCall] Error fetching patient ID: $e');
@@ -110,11 +96,6 @@ class _VideoCallPageState extends State<VideoCallPage> {
     }
   }
 
-=======
-    _initializeWebRTC();
-  }
-
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   Future<void> _initializeWebRTC() async {
     setState(() {
       _isConnecting = true;
@@ -125,7 +106,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
       // Initialize video renderers
       _localRenderer = RTCVideoRenderer();
       _remoteRenderer = RTCVideoRenderer();
-      
+
       await _localRenderer!.initialize();
       await _remoteRenderer!.initialize();
 
@@ -198,7 +179,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
     final hours = seconds ~/ 3600;
     final minutes = (seconds % 3600) ~/ 60;
     final secs = seconds % 60;
-    
+
     if (hours > 0) {
       return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
     }
@@ -235,13 +216,12 @@ class _VideoCallPageState extends State<VideoCallPage> {
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error ending call: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error ending call: $e')));
     }
   }
 
-<<<<<<< HEAD
   Future<void> _openPrescriptionPage() async {
     try {
       final result = await Navigator.push(
@@ -259,11 +239,13 @@ class _VideoCallPageState extends State<VideoCallPage> {
         // Handle prescription creation result
         final medications = result['medications'] as List<Map<String, String>>;
         final patientId = result['patient_id'] as int?;
-        
+
         if (patientId == null) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Unable to create prescription: Patient ID not found'),
+              content: Text(
+                'Unable to create prescription: Patient ID not found',
+              ),
               backgroundColor: Colors.red,
             ),
           );
@@ -273,7 +255,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
         // Create prescriptions via DoctorApiService
         final doctorApi = DoctorApiService();
         await doctorApi.initialize();
-        
+
         // Set the access token if available
         if (widget.accessToken != null) {
           await doctorApi.setAccessToken(widget.accessToken);
@@ -321,7 +303,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
       // Initialize DoctorApiService
       final doctorApi = DoctorApiService();
       await doctorApi.initialize();
-      
+
       // Set the access token if available
       if (widget.accessToken != null) {
         await doctorApi.setAccessToken(widget.accessToken);
@@ -342,7 +324,6 @@ class _VideoCallPageState extends State<VideoCallPage> {
 
       // No need to handle return value - clinical notes are saved directly
       if (!mounted) return;
-      
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -351,8 +332,6 @@ class _VideoCallPageState extends State<VideoCallPage> {
     }
   }
 
-=======
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
   @override
   void dispose() {
     _callTimer?.cancel();
@@ -375,7 +354,10 @@ class _VideoCallPageState extends State<VideoCallPage> {
               padding: const EdgeInsets.all(16.0),
               child: Text(
                 _formatDuration(_callDuration),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
         ],
@@ -487,10 +469,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
               gradient: LinearGradient(
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
-                colors: [
-                  Colors.black.withOpacity(0.8),
-                  Colors.transparent,
-                ],
+                colors: [Colors.black.withOpacity(0.8), Colors.transparent],
               ),
             ),
             child: Row(
@@ -510,7 +489,9 @@ class _VideoCallPageState extends State<VideoCallPage> {
                     icon: _isVideoEnabled ? Icons.videocam : Icons.videocam_off,
                     label: _isVideoEnabled ? 'Stop Video' : 'Start Video',
                     onPressed: _toggleVideo,
-                    backgroundColor: _isVideoEnabled ? Colors.white24 : Colors.red,
+                    backgroundColor: _isVideoEnabled
+                        ? Colors.white24
+                        : Colors.red,
                   ),
 
                 // Speaker toggle
@@ -518,10 +499,10 @@ class _VideoCallPageState extends State<VideoCallPage> {
                   icon: _isSpeakerEnabled ? Icons.volume_up : Icons.volume_down,
                   label: _isSpeakerEnabled ? 'Speaker' : 'Earpiece',
                   onPressed: _toggleSpeaker,
-                  backgroundColor: _isSpeakerEnabled ? Colors.blue : Colors.white24,
+                  backgroundColor: _isSpeakerEnabled
+                      ? Colors.blue
+                      : Colors.white24,
                 ),
-
-<<<<<<< HEAD
                 // Prescription button
                 _buildControlButton(
                   icon: Icons.medical_services,
@@ -537,9 +518,6 @@ class _VideoCallPageState extends State<VideoCallPage> {
                   onPressed: _openClinicalNotesPage,
                   backgroundColor: Colors.blue.shade700,
                 ),
-
-=======
->>>>>>> 92e4322a456a3b9462e58768f4d094b088214c41
                 // End call button
                 _buildControlButton(
                   icon: Icons.call_end,
@@ -577,10 +555,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white, fontSize: 12),
-        ),
+        Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
       ],
     );
   }
